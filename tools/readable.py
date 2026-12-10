@@ -664,38 +664,49 @@ def sparse_target_labels(graph, groups):
 
 
 _DISTANCE_BLOCK_SOURCE = '''
-from _signal import ITIMER_VIRTUAL, SIGVTALRM, setitimer, signal
+from _signal import ITIMER_VIRTUAL, SIGVTALRM, SIG_IGN, setitimer, signal
 
 
 class BlockSearchExpired(Exception):
     pass
 
 
+block_timer_active = False
+
+
 def expire_block_search(signum, frame):
-    raise BlockSearchExpired
+    if block_timer_active:
+        raise BlockSearchExpired
 
 
 def distance_block_labels(graph, groups):
-    # Check CPU time outside the relaxation loop. Grading uses a dedicated
-    # process, and every answer is recomputed if the block search expires.
-    previous = signal(SIGVTALRM, expire_block_search)
+    global block_timer_active
+    if block_timer_active:
+        return blocked_labels(graph, groups)
+    signal(SIGVTALRM, expire_block_search)
     try:
         try:
+            block_timer_active = True
             setitimer(ITIMER_VIRTUAL, 0.080)
             return blocked_labels(graph, groups)
         finally:
-            try:
-                setitimer(ITIMER_VIRTUAL, 0)
-            finally:
-                signal(SIGVTALRM, previous)
+            block_timer_active = False
+            setitimer(ITIMER_VIRTUAL, 0)
+            # Disarming stops the timer. Ignoring its signal clears any
+            # pending delivery for this dedicated process.
+            signal(SIGVTALRM, SIG_IGN)
     except BlockSearchExpired:
-        exec(_HEAP_SOURCE, globals())
-        labels = {}
-        wanted = [0] * len(graph)
-        for source, targets in groups.items():
-            dist = labels[source] = [WINDOW] * len(graph)
-            search_heap(graph, source, targets, dist, 0, wanted)
-        return labels
+        # An expiry at the start of cleanup can interrupt the disarm.
+        block_timer_active = False
+        setitimer(ITIMER_VIRTUAL, 0)
+        signal(SIGVTALRM, SIG_IGN)
+    exec(_HEAP_SOURCE, globals())
+    labels = {}
+    wanted = [0] * len(graph)
+    for source, targets in groups.items():
+        dist = labels[source] = [WINDOW] * len(graph)
+        search_heap(graph, source, targets, dist, 0, wanted)
+    return labels
 
 
 def blocked_labels(graph, groups):
