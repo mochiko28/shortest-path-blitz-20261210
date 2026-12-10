@@ -1,6 +1,39 @@
 import posix
 import sys
 
+_HEAP_SEED_SOURCE = '''
+def seed_row(outgoing, source):
+    best = {}
+    for edge in outgoing:
+        target = edge & NODE_MASK
+        if target != source and edge < best.get(target, WINDOW):
+            best[target] = edge
+    return best.values()
+
+
+def seed_heap(outgoing, source, offset, dist, wide):
+    mask = NODE_MASK
+    if not offset and len(outgoing) >= wide:
+        # A fresh distance array can record the best seed for each target.
+        unseen = WINDOW
+        seeded = []
+        for key in outgoing:
+            target = key & mask
+            previous = dist[target]
+            if key < previous:
+                if previous is unseen:
+                    seeded.append(target)
+                dist[target] = key
+        heap = [dist[target] for target in seeded]
+    else:
+        heap = [offset + edge for edge in seed_row(outgoing, source)]
+        for key in heap:
+            dist[key & mask] = key
+    heapify(heap)
+    return heap
+'''
+
+
 _BULK_GRAPH_SOURCE = '''
 def build_graph(n, edges, uniform, compact_weights):
     graph = [[] for _ in range(n)]
@@ -169,13 +202,7 @@ def uniform_labels(graph, groups, weight):
 
 
 _HEAP_SOURCE = '''
-def seed_row(outgoing, source):
-    best = {}
-    for edge in outgoing:
-        target = edge & NODE_MASK
-        if target != source and edge < best.get(target, WINDOW):
-            best[target] = edge
-    return best.values()
+seed_heap = None
 
 
 def search_heap(graph, source, pending, dist, offset, wanted, shortcuts=True):
@@ -191,24 +218,10 @@ def search_heap(graph, source, pending, dist, offset, wanted, shortcuts=True):
         wanted[target] = stamp
 
     outgoing = graph[source]
-    if not offset and len(outgoing) >= max(64, len(graph) // 4):
-        # A fresh distance array can record the best seed for each target.
-        unseen = WINDOW
-        seeded = []
-        for key in outgoing:
-            target = key & mask
-            previous = dist[target]
-            if key < previous:
-                if previous is unseen:
-                    seeded.append(target)
-                dist[target] = key
-        heap = [dist[target] for target in seeded]
-        heapify(heap)
-    elif len(outgoing) >= 64:
-        heap = [offset + edge for edge in seed_row(outgoing, source)]
-        for key in heap:
-            dist[key & mask] = key
-        heapify(heap)
+    if len(outgoing) >= 64:
+        if seed_heap is None:
+            exec(_HEAP_SEED_SOURCE, globals())
+        heap = seed_heap(outgoing, source, offset, dist, max(64, len(graph) // 4))
     else:
         heap = [first]
 
@@ -267,6 +280,7 @@ def search_leaf_heap(graph, source, pending, dist):
                     heap.append(dist[target])
                     break
     else:
+        exec(_HEAP_SEED_SOURCE, globals())
         for key in seed_row(outgoing, source):
             target = key & mask
             dist[target] = key
@@ -873,6 +887,8 @@ def answer_many_sources(graph, sources, destinations, weight, shift):
             exec(_COMPONENT_FILTER_SOURCE, globals())
             filter_component_queries(graph, groups)
 
+    if weight is None and groups:
+        exec(_HEAP_SOURCE, globals())
     dist = [WINDOW] * len(graph)
     wanted = [0] * len(graph) if weight is None else None
     offset = 0
@@ -1008,8 +1024,6 @@ def answer_queries(graph, sources, destinations, distinct_sources, weight, route
         exec(_FEW_SOURCE, globals())
         return answer_few_sources(graph, sources, destinations, distinct_sources, weight, route)
     shift = NODE_BITS if weight is None else 0
-    if weight is None:
-        exec(_HEAP_SOURCE, globals())
     exec(_MANY_SOURCES, globals())
     return answer_many_sources(graph, sources, destinations, weight, shift)
 
