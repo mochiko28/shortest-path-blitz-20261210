@@ -1,13 +1,5 @@
-import gc
 import posix
 import sys
-from itertools import islice
-
-NODE_BITS = 15
-NODE_MASK = (1 << NODE_BITS) - 1
-# A tentative path has at most N edges, each weighing at most 10**12.
-WINDOW = 10**18 << NODE_BITS
-
 
 def build_graph(n, m, values, uniform, compact_weights):
     graph = [[] for _ in range(n)]
@@ -540,6 +532,12 @@ def answer_queries(graph, sources, destinations, distinct_sources, weight, route
         return [-1 if labels[source][target] == WINDOW else labels[source][target] >> shift
                 for source, target in zip(sources, destinations)]
 
+    exec(_MANY_SOURCES, globals())
+    return answer_many_sources(graph, sources, destinations, weight, shift)
+
+
+_MANY_SOURCES = '''
+def answer_many_sources(graph, sources, destinations, weight, shift):
     answers = [-1] * len(sources)
     groups = {}
     for index, (source, target) in enumerate(zip(sources, destinations)):
@@ -565,6 +563,7 @@ def answer_queries(graph, sources, destinations, distinct_sources, weight, route
             if value < old_label:
                 answers[index] = (value - offset) >> shift
     return answers
+'''
 
 
 def solve_graph(graph, q, sources, destinations, weight, route):
@@ -583,7 +582,7 @@ def write_output(path, data):
 
 
 def main():
-    global NODE_BITS, NODE_MASK, WINDOW, heapify, heappop, heappush
+    global NODE_BITS, NODE_MASK, WINDOW, heapify, heappop, heappush, islice
     if len(sys.argv) > 1:
         input_path, output_path = sys.argv[1:]
     else:
@@ -596,33 +595,41 @@ def main():
         raw = input_file.read()
     if not m:
         values = iter(raw.split())
-        data = b"".join(b"0\n" if s == t else b"-1\n" for s, t in zip(values, values))
+        data = b"".join([b"0\n" if s == t else b"-1\n" for s, t in zip(values, values)])
         write_output(output_path, data)
         posix._exit(0)
 
+    import gc
+    from itertools import islice
+
+    gc.disable()
     NODE_BITS = (n - 1).bit_length()
     NODE_MASK = (1 << NODE_BITS) - 1
     WINDOW = 10**18 << NODE_BITS
 
     lines = None
     # A query line is at most 12 bytes, including its LF.
-    if q >= 8192 and len(set(raw[-780:].rsplit(b"\n", 65)[1:-1])) <= 32:
+    if q >= 8192 and (
+            len(set(raw[-780:].rsplit(b"\n", 65)[1:-1])) <= 32
+            or q >= 16384 and len(set(raw[-3084:].rsplit(b"\n", 257)[1:-1])) <= 64):
         lines = raw.rsplit(b"\n", q + 1)
         raw = lines.pop(0)
         lines.pop()
         unique = dict.fromkeys(lines)
 
     tokens = raw.split()
-    if lines is not None:
-        tokens.extend(b" ".join(unique).split())
     del raw
     first_query = 3 * m
-    source = tokens[first_query]
     sources = None
-    if (q >= 8192 and lines is None and source == tokens[-2]
-            and tokens[first_query::2].count(source) == q):
-        sources = [int(source)] * q
-        destinations = list(map(int, tokens[first_query + 1::2]))
+    if lines is not None:
+        queries = list(map(int, b" ".join(unique).split()))
+        sources = queries[::2]
+        destinations = queries[1::2]
+    elif q >= 8192:
+        source = tokens[first_query]
+        if source == tokens[-2] and tokens[first_query::2].count(source) == q:
+            sources = [int(source)] * q
+            destinations = list(map(int, tokens[first_query + 1::2]))
 
     # Byte equality certifies a uniform weight. Other spellings can use the heap.
     first_weight = tokens[2]
@@ -656,14 +663,17 @@ def main():
         sources = queries[::2]
         destinations = queries[1::2]
     answers = solve_graph(graph, q, sources, destinations, weight, route)
-    output = map(str, answers)
-    if lines is not None:
-        rendered = dict(zip(unique, output))
-        output = map(rendered.__getitem__, lines)
-    write_output(output_path, "\n".join(output).encode())
+    if lines is None and len(answers) >= 8192:
+        data = (b"%d" + b"\n%d" * (len(answers) - 1)) % tuple(answers)
+    else:
+        output = map(str, answers)
+        if lines is not None:
+            rendered = dict(zip(unique, output))
+            output = map(rendered.__getitem__, lines)
+        data = "\n".join(output).encode()
+    write_output(output_path, data)
     posix._exit(0)
 
 
 if __name__ == "__main__":
-    gc.disable()
     main()
