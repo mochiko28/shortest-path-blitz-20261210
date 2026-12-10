@@ -1,0 +1,692 @@
+import posix
+import sys
+
+def build_graph(n, m, values, uniform, compact_weights):
+    graph = [[] for _ in range(n)]
+    edges = islice(values, (2 if uniform else 3) * m)
+    if uniform:
+        for source, target in zip(edges, edges):
+            graph[source].append(target)
+    elif compact_weights:
+        radix = 1 << NODE_BITS
+        for source, target, weight in zip(edges, edges, edges):
+            graph[source].append(weight * radix + target)
+    else:
+        for source, target, weight in zip(edges, edges, edges):
+            graph[source].append((weight << NODE_BITS) | target)
+    return graph
+
+
+_CLOSED_EXITS_SOURCE = '''
+def closed_exits(graph):
+    exits = [WINDOW] * len(graph)
+    for source, outgoing in enumerate(graph):
+        neighbor = -1
+        best = WINDOW
+        for edge in outgoing:
+            target = edge & NODE_MASK
+            if target == source:
+                continue
+            if neighbor != -1 and neighbor != target:
+                return None
+            neighbor = target
+            if edge < best:
+                best = edge
+        exits[source] = best
+
+    # Each exit must end at a sink or lead straight back to the source.
+    for source, edge in enumerate(exits):
+        if edge != WINDOW:
+            onward = exits[edge & NODE_MASK]
+            if onward != WINDOW and (onward & NODE_MASK) != source:
+                return None
+    return exits
+
+
+def answer_closed_exits(exits, sources, destinations):
+    answers = []
+    for source, target in zip(sources, destinations):
+        edge = exits[source]
+        if source == target:
+            answers.append(0)
+        elif edge != WINDOW and (edge & NODE_MASK) == target:
+            answers.append(edge >> NODE_BITS)
+        else:
+            answers.append(-1)
+    return answers
+'''
+
+
+_UNIFORM_SOURCE = '''
+def search_uniform(graph, source, pending, dist, offset, weight):
+    dist[source] = offset
+    if not pending or not graph[source]:
+        return
+
+    old_label = offset + WINDOW
+    if weight == 0:
+        stack = [source]
+        while stack and pending:
+            node = stack.pop()
+            pending.discard(node)
+            if not pending:
+                break
+            for target in graph[node]:
+                if dist[target] >= old_label:
+                    dist[target] = offset
+                    stack.append(target)
+    else:
+        level = [source]
+        next_distance = offset + weight
+        while level and pending:
+            next_level = []
+            for node in level:
+                pending.discard(node)
+                if not pending:
+                    break
+                for target in graph[node]:
+                    if dist[target] >= old_label:
+                        dist[target] = next_distance
+                        next_level.append(target)
+            level = next_level
+            next_distance += weight
+
+
+def uniform_labels(graph, groups, weight):
+    labels = {}
+    for source, targets in groups.items():
+        dist = labels[source] = [WINDOW] * len(graph)
+        search_uniform(graph, source, targets, dist, 0, weight)
+    return labels
+'''
+
+
+def seed_row(outgoing, source):
+    best = {}
+    for edge in outgoing:
+        target = edge & NODE_MASK
+        if target != source and edge < best.get(target, WINDOW):
+            best[target] = edge
+    return best.values()
+
+
+def search_heap(graph, source, pending, dist, offset, wanted):
+    mask = NODE_MASK
+    first = offset + source
+    dist[source] = first
+    if not pending or not graph[source]:
+        return
+
+    stamp = source + 1
+    remaining = len(pending)
+    for target in pending:
+        wanted[target] = stamp
+
+    outgoing = graph[source]
+    if len(outgoing) >= 64:
+        heap = [offset + edge for edge in seed_row(outgoing, source)]
+        for key in heap:
+            dist[key & mask] = key
+        heapify(heap)
+    else:
+        heap = [first]
+
+    while heap:
+        key = heappop(heap)
+        node = key & mask
+        if key != dist[node]:
+            continue
+        if wanted[node] == stamp:
+            remaining -= 1
+            if not remaining:
+                break
+        distance = key - node
+        for edge in graph[node]:
+            target = edge & mask
+            candidate = distance + edge
+            if candidate < dist[target]:
+                dist[target] = candidate
+                heappush(heap, candidate)
+
+
+_LEAF_HEAP_SOURCE = '''
+def search_leaf_heap(graph, source, pending, dist):
+    leaves = {target for target in pending if not graph[target]}
+    pending.difference_update(leaves)
+    dist[source] = source
+    heap = []
+    for key in seed_row(graph[source], source):
+        target = key & NODE_MASK
+        dist[target] = key
+        if graph[target]:
+            heap.append(key)
+    heapify(heap)
+
+    leaf_bound = None
+    while heap:
+        if not pending and leaf_bound is None:
+            leaf_bound = max((dist[target] >> NODE_BITS for target in leaves), default=0)
+        key = heappop(heap)
+        if leaf_bound is not None and key >> NODE_BITS >= leaf_bound:
+            break
+        node = key & NODE_MASK
+        if key != dist[node]:
+            continue
+        pending.discard(node)
+        if not pending and not leaves:
+            break
+        distance = key ^ node
+        for edge in graph[node]:
+            target = edge & NODE_MASK
+            candidate = distance + edge
+            if candidate < dist[target]:
+                dist[target] = candidate
+                if graph[target]:
+                    heappush(heap, candidate)
+'''
+
+
+def sources_are_nearby(graph, groups, root):
+    remaining = set(groups)
+    remaining.remove(root)
+    seen = {root}
+    queue = [root]
+    budget = 32
+    for node in queue:
+        for edge in graph[node]:
+            if not budget:
+                return False
+            budget -= 1
+            target = edge & NODE_MASK
+            if target not in seen:
+                seen.add(target)
+                remaining.discard(target)
+                if not remaining:
+                    return True
+                queue.append(target)
+    return False
+
+
+_SHARED_SOURCE = '''
+def shared_labels(graph, root, source_bits):
+    dist = [WINDOW] * len(graph)
+    ancestors = [0] * len(graph)
+    dist[root] = root
+    heap = [root]
+    while heap:
+        key = heappop(heap)
+        node = key & NODE_MASK
+        if key != dist[node]:
+            continue
+        distance = key ^ node
+        mask = ancestors[node] | source_bits.get(node, 0)
+        ancestors[node] = mask
+        for edge in graph[node]:
+            target = edge & NODE_MASK
+            candidate = distance + edge
+            if candidate < dist[target]:
+                dist[target] = candidate
+                ancestors[target] = mask
+                heappush(heap, candidate)
+    return dist, ancestors
+
+
+def answer_shared(graph, groups, root, labels, wanted):
+    bits = {source: 1 << i for i, source in enumerate(groups) if source != root}
+    root_dist, ancestors = shared_labels(graph, root, bits)
+    labels[root] = root_dist
+    del groups[root]
+    for source, targets in groups.items():
+        dist = [WINDOW] * len(graph)
+        bit = bits[source]
+        certified = {target for target in targets if ancestors[target] & bit}
+        search_heap(graph, source, targets - certified, dist, 0, wanted)
+        # A suffix of a shortest path is itself shortest.
+        offset = root_dist[source] & ~NODE_MASK
+        for target in certified:
+            dist[target] = root_dist[target] - offset
+        labels[source] = dist
+    return labels
+'''
+
+
+_FORWARD_SOURCE = '''
+def forward_labels(graph, groups):
+    # Increasing edges let us settle labels in vertex order.
+    for source in range(len(graph) - 1, -1, -1):
+        for edge in graph[source]:
+            if (edge & NODE_MASK) <= source:
+                return None
+
+    labels = {}
+    for source, targets in groups.items():
+        dist = labels[source] = [WINDOW] * len(graph)
+        dist[source] = source
+        for node in range(source, max(targets, default=source)):
+            key = dist[node]
+            if key != WINDOW:
+                distance = key ^ node
+                for edge in graph[node]:
+                    target = edge & NODE_MASK
+                    candidate = distance + edge
+                    if candidate < dist[target]:
+                        dist[target] = candidate
+    return labels
+'''
+
+
+_LIGHT_SOURCE = '''
+def _light_weight_labels(graph, groups):
+    labels = {}
+    bits = NODE_BITS
+    mask = NODE_MASK
+    for source, targets in groups.items():
+        dist = labels[source] = [WINDOW] * len(graph)
+        dist[source] = 0
+        remaining = len(targets)
+        if not remaining:
+            continue
+        wanted = bytearray(len(graph))
+        for target in targets:
+            wanted[target] = 1
+        buckets = ([source], [], [])
+        heavy = []
+        distance = 0
+        # These lists hold the current distance and the next two.
+        # Larger jumps enter through the heap when their distance is due.
+        while remaining:
+            current, soon, later = buckets
+            while heavy and heavy[0] >> bits <= distance:
+                current.append(heappop(heavy) & mask)
+            for node in current:
+                if dist[node] != distance:
+                    continue
+                if wanted[node]:
+                    remaining -= 1
+                    if not remaining:
+                        break
+                for edge in graph[node]:
+                    target = edge & mask
+                    weight = edge >> bits
+                    candidate = distance + weight
+                    if candidate < dist[target]:
+                        dist[target] = candidate
+                        if weight <= 2:
+                            buckets[weight].append(target)
+                        else:
+                            heappush(heavy, (candidate << bits) | target)
+            current.clear()
+            if soon or later:
+                buckets = (soon, later, current)
+                distance += 1
+            elif heavy:
+                distance = heavy[0] >> bits
+            else:
+                break
+    return labels
+'''
+
+
+def light_weight_labels(graph, groups):
+    exec(_LIGHT_SOURCE, globals())
+    return _light_weight_labels(graph, groups)
+
+
+_SPARSE_TARGETS_SOURCE = '''
+def bidirectional_distance(graph, reverse, source, target):
+    graphs = (graph, reverse)
+    distances = ([WINDOW] * len(graph), [WINDOW] * len(graph))
+    distances[0][source] = source
+    distances[1][target] = target
+    queues = ([source], [target])
+    best = WINDOW
+    budget = 1024
+    while queues[0] and queues[1]:
+        # The sum of the frontier minima bounds any path still to discover.
+        if ((queues[0][0] >> NODE_BITS) + (queues[1][0] >> NODE_BITS)
+                >= best >> NODE_BITS):
+            return best
+        side = len(queues[0]) > len(queues[1])
+        heap = queues[side]
+        dist = distances[side]
+        other = distances[not side]
+        key = heappop(heap)
+        node = key & NODE_MASK
+        if key != dist[node]:
+            continue
+        budget -= 1
+        if not budget:
+            return None
+        distance = key - node
+        for edge in graphs[side][node]:
+            neighbor = edge & NODE_MASK
+            candidate = distance + edge
+            if candidate < dist[neighbor]:
+                dist[neighbor] = candidate
+                heappush(heap, candidate)
+                opposite = other[neighbor]
+                if opposite != WINDOW:
+                    joined = candidate + opposite - 2 * neighbor
+                    if joined < best:
+                        best = joined
+    return best
+
+
+def sparse_target_labels(graph, groups):
+    # Nearby targets often settle before building a reverse graph would pay off.
+    nonlocal_pairs = 0
+    for source, targets in groups.items():
+        neighbors = {edge & NODE_MASK for edge in graph[source]}
+        nonlocal_pairs += len(targets - neighbors)
+    if nonlocal_pairs < 8:
+        return None
+
+    reverse = [[] for _ in graph]
+    for source, row in enumerate(graph):
+        for edge in row:
+            target = edge & NODE_MASK
+            reverse[target].append(edge - target + source)
+
+    labels = {}
+    wanted = [0] * len(graph)
+    for source, targets in groups.items():
+        dist = labels[source] = [WINDOW] * len(graph)
+        dist[source] = source
+        for target in targets:
+            value = bidirectional_distance(graph, reverse, source, target)
+            if value is None:
+                dist = labels[source] = [WINDOW] * len(graph)
+                search_heap(graph, source, targets, dist, 0, wanted)
+                break
+            if value != WINDOW:
+                dist[target] = value + target
+    return labels
+'''
+
+
+_DISTANCE_BLOCK_SOURCE = '''
+def distance_block_labels(graph, groups):
+    labels = {}
+    # Drain every improvement in a 256-distance block before advancing.
+    shift = NODE_BITS + 8
+    mask = NODE_MASK
+    for source, targets in groups.items():
+        dist = labels[source] = [WINDOW] * len(graph)
+        dist[source] = source
+        if not targets:
+            continue
+        pending = bytearray(len(graph))
+        for target in targets:
+            pending[target] = 1
+        remaining = len(targets)
+        buckets = [[] for _ in range(512)]
+        buckets[0].append(source)
+        overflow = False
+        for row in buckets:
+            for key in row:
+                node = key & mask
+                if key != dist[node]:
+                    continue
+                if pending[node]:
+                    pending[node] = 0
+                    remaining -= 1
+                distance = key - node
+                for edge in graph[node]:
+                    target = edge & mask
+                    candidate = distance + edge
+                    if candidate < dist[target]:
+                        dest = candidate >> shift
+                        if dest < 512:
+                            dist[target] = candidate
+                            buckets[dest].append(candidate)
+                        else:
+                            overflow = True
+            if not remaining:
+                break
+        # Paths leaving the bounded range cannot improve a label inside it.
+        # Restart only if some queried targets could still need those paths.
+        if overflow and remaining:
+            dist = labels[source] = [WINDOW] * len(graph)
+            search_heap(graph, source, targets, dist, 0, [0] * len(graph))
+    return labels
+'''
+
+
+_BROAD_SOURCE = '''
+def search_broad(graph, source, dist):
+    mask = NODE_MASK
+    dist[source] = source
+    heap = [source]
+    while heap:
+        key = heappop(heap)
+        node = key & mask
+        if key != dist[node]:
+            continue
+        distance = key - node
+        for edge in graph[node]:
+            target = edge & mask
+            candidate = distance + edge
+            if candidate < dist[target]:
+                dist[target] = candidate
+                heappush(heap, candidate)
+'''
+
+
+def dense_heap_labels(graph, groups, distance_blocks):
+    wide = max(64, len(graph) // 4)
+    if (len(graph) >= 1024 and 2 <= len(groups) <= 8
+            and 8 <= sum(map(len, groups.values())) <= 64):
+        exec(_SPARSE_TARGETS_SOURCE, globals())
+        labels = sparse_target_labels(graph, groups)
+        if labels is not None:
+            return labels
+    if distance_blocks and all(len(targets) >= 128 for targets in groups.values()):
+        exec(_DISTANCE_BLOCK_SOURCE, globals())
+        return distance_block_labels(graph, groups)
+    # The highest-numbered vertex can only have non-increasing edges.
+    if len(graph) >= 256 and not graph[-1]:
+        for node in groups:
+            if any(edge & NODE_MASK <= node for edge in graph[node][:8]):
+                break
+        else:
+            exec(_FORWARD_SOURCE, globals())
+            labels = forward_labels(graph, groups)
+            if labels is not None:
+                return labels
+    labels = {}
+    wanted = [0] * len(graph)
+    if 2 <= len(groups) <= 8 and all(len(targets) >= 128 for targets in groups.values()):
+        root = min(groups)
+        if sources_are_nearby(graph, groups, root):
+            exec(_SHARED_SOURCE, globals())
+            return answer_shared(graph, groups, root, labels, wanted)
+
+    for source, targets in groups.items():
+        dist = labels[source] = [WINDOW] * len(graph)
+        outgoing = graph[source]
+        if (targets and len(groups) == 1 and len(outgoing) >= wide
+                and sum(not graph[edge & NODE_MASK] for edge in outgoing) * 2 >= len(outgoing)):
+            exec(_LEAF_HEAP_SOURCE, globals())
+            search_leaf_heap(graph, source, targets, dist)
+        elif len(graph) >= 4096 and len(outgoing) < 64 and 3 * len(targets) >= len(graph):
+            if "search_broad" not in globals():
+                exec(_BROAD_SOURCE, globals())
+            search_broad(graph, source, dist)
+        else:
+            search_heap(graph, source, targets, dist, 0, wanted)
+    return labels
+
+
+def answer_queries(graph, sources, destinations, distinct_sources, weight, route):
+    shift = NODE_BITS if weight is None else 0
+    if len(distinct_sources) <= 8:
+        if len(distinct_sources) == 1:
+            source = next(iter(distinct_sources))
+            targets = set(destinations)
+            targets.discard(source)
+            groups = {source: targets}
+        else:
+            groups = {source: set() for source in distinct_sources}
+            for source, target in zip(sources, destinations):
+                if source != target:
+                    groups[source].add(target)
+
+        if weight is not None:
+            labels = uniform_labels(graph, groups, weight)
+        elif route == 1:
+            labels = light_weight_labels(graph, groups)
+            shift = 0
+        else:
+            labels = dense_heap_labels(graph, groups, route == 2)
+        if len(labels) == 1:
+            dist = next(iter(labels.values()))
+            return [-1 if dist[target] == WINDOW else dist[target] >> shift
+                    for target in destinations]
+        return [-1 if labels[source][target] == WINDOW else labels[source][target] >> shift
+                for source, target in zip(sources, destinations)]
+
+    exec(_MANY_SOURCES, globals())
+    return answer_many_sources(graph, sources, destinations, weight, shift)
+
+
+_MANY_SOURCES = '''
+def answer_many_sources(graph, sources, destinations, weight, shift):
+    answers = [-1] * len(sources)
+    groups = {}
+    for index, (source, target) in enumerate(zip(sources, destinations)):
+        if source == target:
+            answers[index] = 0
+        else:
+            groups.setdefault(source, []).append((target, index))
+
+    dist = [WINDOW] * len(graph)
+    wanted = [0] * len(graph) if weight is None else None
+    offset = 0
+    for source, targets in groups.items():
+        pending = {target for target, _ in targets}
+        # Labels from earlier searches lie above the current distance window.
+        offset -= WINDOW
+        if weight is None:
+            search_heap(graph, source, pending, dist, offset, wanted)
+        else:
+            search_uniform(graph, source, pending, dist, offset, weight)
+        old_label = offset + WINDOW
+        for target, index in targets:
+            value = dist[target]
+            if value < old_label:
+                answers[index] = (value - offset) >> shift
+    return answers
+'''
+
+
+def solve_graph(graph, q, sources, destinations, weight, route):
+    distinct_sources = set(sources)
+    if weight is None and q >= 1024 and len(distinct_sources) * 4 >= len(graph):
+        exec(_CLOSED_EXITS_SOURCE, globals())
+        exits = closed_exits(graph)
+        if exits is not None:
+            return answer_closed_exits(exits, sources, destinations)
+    return answer_queries(graph, sources, destinations, distinct_sources, weight, route)
+
+
+def write_output(path, data):
+    with open(path, "wb") as output:
+        output.write(data)
+
+
+def main():
+    global NODE_BITS, NODE_MASK, WINDOW, heapify, heappop, heappush, islice
+    if len(sys.argv) > 1:
+        input_path, output_path = sys.argv[1:]
+    else:
+        name, = posix.listdir("/input")
+        input_path = "/input/" + name
+        output_path = "/output/" + name[:-3] + ".out"
+
+    with open(input_path, "rb") as input_file:
+        n, m, q = map(int, input_file.readline().split())
+        raw = input_file.read()
+    if not m:
+        values = iter(raw.split())
+        data = b"".join([b"0\n" if s == t else b"-1\n" for s, t in zip(values, values)])
+        write_output(output_path, data)
+        posix._exit(0)
+
+    import gc
+    from itertools import islice
+
+    gc.disable()
+    NODE_BITS = (n - 1).bit_length()
+    NODE_MASK = (1 << NODE_BITS) - 1
+    WINDOW = 10**18 << NODE_BITS
+
+    lines = None
+    # A query line is at most 12 bytes, including its LF.
+    if q >= 8192 and (
+            len(set(raw[-780:].rsplit(b"\n", 65)[1:-1])) <= 32
+            or q >= 16384 and len(set(raw[-3084:].rsplit(b"\n", 257)[1:-1])) <= 64):
+        lines = raw.rsplit(b"\n", q + 1)
+        raw = lines.pop(0)
+        lines.pop()
+        unique = dict.fromkeys(lines)
+
+    tokens = raw.split()
+    del raw
+    first_query = 3 * m
+    queries = None
+    sources = None
+    if lines is not None:
+        queries = list(map(int, b" ".join(unique).split()))
+    elif q >= 8192:
+        source = tokens[first_query]
+        if source == tokens[-2] and tokens[first_query::2].count(source) == q:
+            sources = [int(source)] * q
+            destinations = list(map(int, tokens[first_query + 1::2]))
+
+    # Byte equality certifies a uniform weight. Other spellings can use the heap.
+    first_weight = tokens[2]
+    weight = None
+    if first_weight == tokens[3 * (m // 2) + 2] == tokens[first_query - 1]:
+        weights = tokens[2:first_query:3]
+        if weights.count(first_weight) == m:
+            weight = int(first_weight)
+        del weights
+    # This sample selects a strategy. The heap also handles every larger weight.
+    if weight is not None:
+        exec(_UNIFORM_SOURCE, globals())
+    else:
+        from _heapq import heapify, heappop, heappush
+    light = (weight is None and m >= 1024 and
+             sum(token not in (b"0", b"1", b"2")
+                 for token in tokens[2:first_query:3 * (m // 16)]) <= 1)
+    route = int(light)
+    if (weight is None and not light and 3 * n <= m <= 5 * n
+            and all(len(token) <= 5
+                    for token in tokens[2:first_query:3 * max(1, m // 24)])):
+        route = 2
+    compact_weights = len(first_weight) <= 9 and len(tokens[first_query - 1]) <= 9
+    if weight is not None:
+        del tokens[2:first_query:3]
+    # Retain the split tokens until the immediate process exit.
+    values = map(int, tokens)
+    graph = build_graph(n, m, values, weight is not None, compact_weights)
+    if sources is None:
+        if queries is None:
+            queries = list(values)
+        sources = queries[::2]
+        destinations = queries[1::2]
+    answers = solve_graph(graph, q, sources, destinations, weight, route)
+    if lines is None and len(answers) >= 8192:
+        data = (b"%d" + b"\n%d" * (len(answers) - 1)) % tuple(answers)
+    else:
+        output = map(str, answers)
+        if lines is not None:
+            rendered = dict(zip(unique, output))
+            output = map(rendered.__getitem__, lines)
+        data = "\n".join(output).encode()
+    write_output(output_path, data)
+    posix._exit(0)
+
+
+if __name__ == "__main__":
+    main()

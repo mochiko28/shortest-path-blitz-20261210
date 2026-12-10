@@ -1,0 +1,77 @@
+"""Shorten compiler input while retaining readable source as the generator input.
+
+This is deliberately restricted to the colocated solver. It renames bindings
+consistently across its literal exec payloads and leaves attributes and imports
+alone. The one string used for a global lookup is adjusted explicitly.
+"""
+import ast
+import builtins
+from io import StringIO
+from itertools import chain, product
+import keyword
+from string import ascii_letters
+import tokenize
+
+
+def change(text, names, payloads=None):
+    lines = text.splitlines(keepends=True)
+    edits = []
+    previous = None
+    importing = False
+    for tok in tokenize.generate_tokens(StringIO(text).readline):
+        if tok.type == tokenize.NEWLINE:
+            importing = False
+        if tok.string in {"from", "import"} and tok.type == tokenize.NAME:
+            importing = True
+        if tok.type == tokenize.NAME and not importing and previous != ".":
+            if tok.string in names:
+                edits.append((tok.start, tok.end, names[tok.string]))
+        if payloads and tok.type == tokenize.STRING and tok.string.startswith("'''"):
+            string = ast.literal_eval(tok.string)
+            if string in payloads:
+                edits.append((tok.start, tok.end, "'''" + change(string, names) + "'''"))
+        previous = tok.string
+    for (first_line, first_column), (last_line, last_column), value in reversed(edits):
+        lines[first_line - 1:last_line] = [
+            lines[first_line - 1][:first_column] + value + lines[last_line - 1][last_column:]]
+    text = "".join(lines)
+    lookup = '"search_broad" not in globals()'
+    if lookup in text and "search_broad" in names:
+        if text.count(lookup) != 1:
+            raise ValueError(repr(lookup))
+        text = text.replace(lookup, f'"{names["search_broad"]}" not in globals()')
+    return text
+
+
+def shorten(source, rename_globals=True):
+    tree = ast.parse(source)
+    payloads = [node.value.value for node in tree.body if isinstance(node, ast.Assign)]
+    trees = [tree, *(ast.parse(string) for string in payloads)]
+    reserved = set(dir(builtins)) | set(keyword.kwlist)
+    declared = set()
+    global_names = set()
+    for tree in trees:
+        for node in tree.body:
+            if isinstance(node, ast.Assign):
+                global_names.update(target.id for target in node.targets)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+                declared.add(node.id)
+            elif isinstance(node, ast.arg):
+                declared.add(node.arg)
+            elif isinstance(node, ast.FunctionDef):
+                global_names.add(node.name)
+            elif isinstance(node, ast.Global):
+                global_names.update(node.names)
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                reserved.update(alias.asname or alias.name for alias in node.names)
+    declared.update(global_names)
+    # Keep Python builtins, current names and aliases outside the new namespace.
+    candidates = (declared if rename_globals else declared - global_names) - reserved
+    reserved.update(declared)
+    alphabet = iter(ascii_letters)
+    pairs = ("".join(pair) for pair in product(ascii_letters, repeat=2))
+    aliases = (name for name in chain(alphabet, pairs) if name not in reserved)
+    by_frequency = sorted(candidates, key=lambda name: (-source.count(name), name))
+    names = {name: next(aliases) for name in by_frequency if len(name) > 2}
+    return change(source, names, set(payloads))
