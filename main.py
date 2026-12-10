@@ -106,6 +106,7 @@ def search_uniform(graph, source, pending, dist, offset, weight):
 
 
 def search_heap(graph, source, pending, dist, offset, wanted):
+    mask = NODE_MASK
     first = offset + source
     dist[source] = first
     if not pending or not graph[source]:
@@ -121,23 +122,23 @@ def search_heap(graph, source, pending, dist, offset, wanted):
         # These destinations are distinct and the source has no self-loop.
         heap = [offset + edge for edge in outgoing] if offset else outgoing.copy()
         for key in heap:
-            dist[key & NODE_MASK] = key
+            dist[key & mask] = key
         heapify(heap)
     else:
         heap = [first]
 
     while heap:
         key = heappop(heap)
-        node = key & NODE_MASK
+        node = key & mask
         if key != dist[node]:
             continue
         if wanted[node] == stamp:
             remaining -= 1
             if not remaining:
                 break
-        distance = key ^ node
+        distance = key - node
         for edge in graph[node]:
-            target = edge & NODE_MASK
+            target = edge & mask
             candidate = distance + edge
             if candidate < dist[target]:
                 dist[target] = candidate
