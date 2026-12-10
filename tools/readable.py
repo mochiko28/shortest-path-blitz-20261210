@@ -18,41 +18,41 @@ def build_graph(n, edges, uniform, compact_weights):
 
 _CLOSED_EXITS_SOURCE = '''
 def closed_exits(graph):
-    exits = [WINDOW] * len(graph)
+    unseen = WINDOW
+    mask = NODE_MASK
+    exits = [unseen] * len(graph)
     for source, outgoing in enumerate(graph):
         neighbor = -1
-        best = WINDOW
+        best = unseen
         for edge in outgoing:
-            target = edge & NODE_MASK
+            target = edge & mask
             if target == source:
                 continue
-            if neighbor != -1 and neighbor != target:
-                return None
-            neighbor = target
+            if target != neighbor:
+                if neighbor != -1:
+                    return None
+                neighbor = target
             if edge < best:
                 best = edge
         exits[source] = best
 
     # Each exit must end at a sink or lead straight back to the source.
     for source, edge in enumerate(exits):
-        if edge != WINDOW:
-            onward = exits[edge & NODE_MASK]
-            if onward != WINDOW and (onward & NODE_MASK) != source:
+        if edge != unseen:
+            onward = exits[edge & mask]
+            if onward != unseen and (onward & mask) != source:
                 return None
     return exits
 
 
 def answer_closed_exits(exits, sources, destinations):
-    answers = []
-    for source, target in zip(sources, destinations):
-        edge = exits[source]
-        if source == target:
-            answers.append(0)
-        elif edge != WINDOW and (edge & NODE_MASK) == target:
-            answers.append(edge >> NODE_BITS)
-        else:
-            answers.append(-1)
-    return answers
+    unseen = WINDOW
+    mask = NODE_MASK
+    bits = NODE_BITS
+    return [0 if source == target else
+            edge >> bits if (edge := exits[source]) != unseen and edge & mask == target else -1
+            for source, target in zip(sources, destinations)]
+
 '''
 
 
@@ -111,9 +111,28 @@ def search_uniform(graph, source, pending, dist, offset, weight):
 
 def uniform_labels(graph, groups, weight):
     labels = {}
+    n = len(graph)
+    if weight >= 1 << 30 and n >= 4096 and len(groups) > 1:
+        for source, targets in groups.items():
+            row = graph[source]
+            if targets and len(row) == 1 and row[0] != source and row[0] in groups:
+                successor = row[0]
+                # Every path from source to another vertex starts at successor.
+                pending = groups[successor] | (targets - {source})
+                pending.discard(successor)
+                successor_dist = labels[successor] = [WINDOW] * n
+                search_uniform(graph, successor, pending, successor_dist, 0, weight)
+                dist = labels[source] = [WINDOW] * n
+                for target in targets:
+                    value = successor_dist[target]
+                    if value != WINDOW:
+                        dist[target] = weight + value
+                dist[source] = 0
+                break
     for source, targets in groups.items():
-        dist = labels[source] = [WINDOW] * len(graph)
-        search_uniform(graph, source, targets, dist, 0, weight)
+        if source not in labels:
+            dist = labels[source] = [WINDOW] * n
+            search_uniform(graph, source, targets, dist, 0, weight)
     return labels
 '''
 
@@ -788,13 +807,14 @@ def dense_heap_labels(graph, groups, distance_blocks):
                 labels = forward_labels(graph, groups)
             if labels is not None:
                 return labels
-    exec(_HEAP_SOURCE, globals())
+    heap_loaded = False
     labels = {}
-    wanted = [0] * len(graph)
     if 2 <= len(groups) <= 8 and min(map(len, groups.values()), default=128) >= 128:
         root = min(groups)
         if sources_are_nearby(graph, groups, root):
             exec(_SHARED_SOURCE, globals())
+            exec(_HEAP_SOURCE, globals())
+            wanted = [0] * len(graph)
             return answer_shared(graph, groups, root, labels, wanted)
 
     broad = len(graph) >= 4096 and len(groups) >= 3 and max(map(len, map(graph.__getitem__, groups))) < 64
@@ -812,6 +832,10 @@ def dense_heap_labels(graph, groups, distance_blocks):
                 exec(_BROAD_SOURCE, globals())
             search_broad(graph, source, dist)
         else:
+            if not heap_loaded:
+                exec(_HEAP_SOURCE, globals())
+                heap_loaded = True
+                wanted = [0] * len(graph)
             search_heap(graph, source, targets, dist, 0, wanted, not distance_blocks)
     return labels
 '''
@@ -893,6 +917,33 @@ def filter_component_queries(graph, groups):
 
 # Edgeless inputs and successful small agendas skip the general dispatcher.
 _QUERY_SOURCE = '''
+def prepare_queries(query_tokens, lines, q, wide_uniform):
+    sources = None
+    if lines is None and q >= 8192:
+        sample = query_tokens[:64:2]
+        first = sample[0]
+        sampled_sources = len(set(sample))
+        if sampled_sources <= 4 and (not wide_uniform or sampled_sources == 1):
+            fields = query_tokens[::2]
+            if sampled_sources == 1 and first == fields[-1] and fields.count(first) == q:
+                sources = [int(first)] * q
+            elif not wide_uniform:
+                numeric_sources = {field: int(field) for field in set(sample)}
+                try:
+                    sources = list(map(numeric_sources.__getitem__, fields))
+                except KeyError:
+                    # A source absent from the sample can appear later.
+                    pass
+            if sources is not None:
+                destinations = list(map(int, query_tokens[1::2]))
+            del fields
+    if sources is None:
+        queries = list(map(int, query_tokens))
+        sources = queries[::2]
+        destinations = queries[1::2]
+    return sources, destinations
+
+
 def answer_queries(graph, sources, destinations, distinct_sources, weight, route):
     shift = NODE_BITS if weight is None else 0
     if weight is None and len(distinct_sources) > 8:
@@ -906,8 +957,9 @@ def answer_queries(graph, sources, destinations, distinct_sources, weight, route
         else:
             groups = {source: set() for source in distinct_sources}
             for source, target in zip(sources, destinations):
-                if source != target:
-                    groups[source].add(target)
+                groups[source].add(target)
+            for source, targets in groups.items():
+                targets.discard(source)
 
         if weight is not None:
             labels = uniform_labels(graph, groups, weight)
@@ -981,12 +1033,67 @@ def tokenize_repeated(raw, q):
     raw = lines.pop(0)
     lines.pop()
     unique = dict.fromkeys(lines)
-    return lines, unique, raw.split(), b" ".join(unique).split()
+    return lines, unique, raw, b" ".join(unique).split()
 
 
 def replay_queries(output, lines, unique):
     rendered = dict(zip(unique, output))
     return map(rendered.__getitem__, lines)
+'''
+
+
+_STREAMED_GRAPH_SOURCE = '''
+def build_streamed_graph(n, m, raw, query_tokens):
+    graph = [[] for _ in range(n)]
+    limit = 3 * m
+    light_step = 3 * (m // 16)
+    road_step = 3 * max(1, m // 24)
+    sample_road = 3 * n <= m <= 5 * n
+    light_misses = 0
+    short_weights = True
+    radix = 1 << NODE_BITS
+    newline = bytes((10,))
+    offset = start = 0
+    size = len(raw)
+    trailing = None
+    while offset < limit:
+        end = start + 16384
+        if end < size:
+            end = raw.rfind(newline, start, end) + 1
+            if end <= start:
+                end = raw.find(newline, start) + 1 or size
+        chunk = raw[start:end].split()
+        if trailing:
+            chunk[:0] = trailing
+            trailing = None
+        remaining = limit - offset
+        used = len(chunk)
+        if used >= remaining:
+            if query_tokens is None:
+                query_tokens = chunk[remaining:]
+                if end < size:
+                    query_tokens.extend(raw[end:].split())
+            del chunk[remaining:]
+            used = remaining
+        elif extra := used % 3:
+            used -= extra
+            trailing = chunk[used:]
+            del chunk[used:]
+        if light_misses <= 1:
+            light_misses += sum(token not in (b"0", b"1", b"2")
+                                for token in chunk[(2 - offset) % light_step::light_step])
+        if sample_road and short_weights:
+            short_weights = all(len(token) <= 5
+                                for token in chunk[(2 - offset) % road_step::road_step])
+        edges = map(int, chunk)
+        for source, target, weight in zip(edges, edges, edges):
+            graph[source].append(weight * radix + target)
+        del edges, chunk
+        offset += used
+        start = end
+    route = 1 if light_misses <= 1 else 2 if sample_road and short_weights else 0
+    return graph, query_tokens, route
+
 '''
 
 
@@ -1023,59 +1130,72 @@ def main():
             or q <= 24000 and distinct <= 62
             and len(set(raw[-12300:].rsplit(b"\n", 1025)[1:-1])) <= 700):
         exec(_QUERY_REPLAY_SOURCE, globals())
-        lines, unique, tokens, query_tokens = tokenize_repeated(raw, q)
+        lines, unique, raw, query_tokens = tokenize_repeated(raw, q)
 
-    first_query = 3 * m
     if lines is None:
-        tokens = raw.split(None, first_query)
-        query_tokens = tokens.pop().split()
-    del raw
+        query_tokens = None
 
-    sources = None
-    if lines is None and q >= 8192:
-        source = query_tokens[0]
-        if source == query_tokens[-2] and query_tokens[::2].count(source) == q:
-            sources = [int(source)] * q
-            destinations = list(map(int, query_tokens[1::2]))
-
-    # Byte equality certifies a uniform weight. Other spellings can use the heap.
-    first_weight = tokens[2]
-    weight = None
-    if first_weight == tokens[3 * (m // 2) + 2] == tokens[first_query - 1]:
-        weights = tokens[2:first_query:3]
-        if weights.count(first_weight) == m:
-            weight = int(first_weight)
-        del weights
-    # This sample selects a strategy. The heap also handles every larger weight.
-    small_agenda = weight is None and n <= 128 and m <= 256 and q <= 128
-    if weight is not None:
-        exec(_UNIFORM_SOURCE, globals())
-    elif not small_agenda:
+    # Batch setup pays off on larger edge lists. A wide-weight workload
+    # with many different query sources can favor the bulk split.
+    if (m >= 16384 and (weights := raw[:512].split()[2:-1:3])
+            and weights.count(weights[0]) != len(weights)
+            and (lines is not None or q < m // 2 or max(map(len, weights)) <= 9
+                 or len(set(raw[-512:].rsplit(None, 64)[1::2])) <= 8)):
+        exec(_STREAMED_GRAPH_SOURCE, globals())
         from _heapq import heapify, heappop, heappush
-    light = (weight is None and m >= 1024 and
-             sum(token not in (b"0", b"1", b"2")
-                 for token in tokens[2:first_query:3 * (m // 16)]) <= 1)
-    route = int(light)
-    if (weight is None and not light and 3 * n <= m <= 5 * n
-            and all(len(token) <= 5
-                    for token in tokens[2:first_query:3 * max(1, m // 24)])):
-        route = 2
-    compact_weights = len(first_weight) <= 9 and len(tokens[first_query - 1]) <= 9
-    if weight is not None:
-        del tokens[2:first_query:3]
-    graph = build_graph(n, map(int, tokens), weight is not None, compact_weights)
-    if sources is None:
+        graph, query_tokens, route = build_streamed_graph(n, m, raw, query_tokens)
+        weight = None
+        small_agenda = False
+        del raw
+    else:
+        first_query = 3 * m
+        if lines is None:
+            tokens = raw.split(None, first_query)
+            query_tokens = tokens.pop().split()
+        else:
+            tokens = raw.split()
+        del raw
+        # Byte equality certifies a uniform weight. Other spellings can use the heap.
+        first_weight = tokens[2]
+        weight = None
+        if first_weight == tokens[3 * (m // 2) + 2] == tokens[first_query - 1]:
+            weights = tokens[2:first_query:3]
+            if weights.count(first_weight) == m:
+                weight = int(first_weight)
+            del weights
+        # This sample selects a strategy. The heap also handles every larger weight.
+        small_agenda = weight is None and n <= 128 and m <= 256 and q <= 128
+        if weight is not None:
+            exec(_UNIFORM_SOURCE, globals())
+        elif not small_agenda:
+            from _heapq import heapify, heappop, heappush
+        light = (weight is None and m >= 1024 and
+                 sum(token not in (b"0", b"1", b"2")
+                     for token in tokens[2:first_query:3 * (m // 16)]) <= 1)
+        route = int(light)
+        if (weight is None and not light and 3 * n <= m <= 5 * n
+                and all(len(token) <= 5
+                        for token in tokens[2:first_query:3 * max(1, m // 24)])):
+            route = 2
+        compact_weights = len(first_weight) <= 9 and len(tokens[first_query - 1]) <= 9
+        if weight is not None:
+            del tokens[2:first_query:3]
+        graph = build_graph(n, map(int, tokens), weight is not None, compact_weights)
+    # Finish query setup
+    answers = None
+    if small_agenda:
         queries = list(map(int, query_tokens))
         sources = queries[::2]
         destinations = queries[1::2]
-    answers = None
-    if small_agenda:
         exec(_SMALL_AGENDA_SOURCE, globals())
         answers = answer_small_agenda(graph, sources, destinations)
         if answers is None:
             from _heapq import heapify, heappop, heappush
     if answers is None:
         exec(_QUERY_SOURCE, globals())
+        if not small_agenda:
+            wide_uniform = weight is not None and weight >= 1 << 30
+            sources, destinations = prepare_queries(query_tokens, lines, q, wide_uniform)
         answers = solve_graph(graph, q, sources, destinations, weight, route)
     if lines is None and len(answers) >= 8192:
         data = (b"%d" + b"\n%d" * (len(answers) - 1)) % tuple(answers)
