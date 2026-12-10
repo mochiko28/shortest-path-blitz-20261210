@@ -1,9 +1,8 @@
 import posix
 import sys
 
-def build_graph(n, m, values, uniform, compact_weights):
+def build_graph(n, edges, uniform, compact_weights):
     graph = [[] for _ in range(n)]
-    edges = islice(values, (2 if uniform else 3) * m)
     if uniform:
         for source, target in zip(edges, edges):
             graph[source].append(target)
@@ -540,9 +539,9 @@ def answer_queries(graph, sources, destinations, distinct_sources, weight, route
             labels = dense_heap_labels(graph, groups, route == 2)
         if len(labels) == 1:
             dist = next(iter(labels.values()))
-            return [-1 if dist[target] == WINDOW else dist[target] >> shift
+            return [-1 if (value := dist[target]) == WINDOW else value >> shift
                     for target in destinations]
-        return [-1 if labels[source][target] == WINDOW else labels[source][target] >> shift
+        return [-1 if (value := labels[source][target]) == WINDOW else value >> shift
                 for source, target in zip(sources, destinations)]
 
     exec(_MANY_SOURCES, globals())
@@ -595,7 +594,7 @@ def write_output(path, data):
 
 
 def main():
-    global NODE_BITS, NODE_MASK, WINDOW, heapify, heappop, heappush, islice
+    global NODE_BITS, NODE_MASK, WINDOW, heapify, heappop, heappush
     if len(sys.argv) > 1:
         input_path, output_path = sys.argv[1:]
     else:
@@ -613,7 +612,6 @@ def main():
         posix._exit(0)
 
     import gc
-    from itertools import islice
 
     gc.disable()
     NODE_BITS = (n - 1).bit_length()
@@ -622,26 +620,31 @@ def main():
 
     lines = None
     # A query line is at most 12 bytes, including its LF.
-    if q >= 8192 and (
-            len(set(raw[-780:].rsplit(b"\n", 65)[1:-1])) <= 32
-            or q >= 16384 and len(set(raw[-3084:].rsplit(b"\n", 257)[1:-1])) <= 64):
+    if q >= 8192 and raw.endswith(b"\n") and (
+            (distinct := len(set(raw[-780:].rsplit(b"\n", 65)[1:-1]))) <= 32
+            or q >= 16384 and len(set(raw[-3084:].rsplit(b"\n", 257)[1:-1])) <= 64
+            or q <= 24000 and distinct <= 62
+            and len(set(raw[-12300:].rsplit(b"\n", 1025)[1:-1])) <= 700):
         lines = raw.rsplit(b"\n", q + 1)
         raw = lines.pop(0)
         lines.pop()
         unique = dict.fromkeys(lines)
 
-    tokens = raw.split()
-    del raw
     first_query = 3 * m
-    queries = None
+    if lines is None:
+        tokens = raw.split(None, first_query)
+        query_tokens = tokens.pop().split()
+    else:
+        tokens = raw.split()
+        query_tokens = b" ".join(unique).split()
+    del raw
+
     sources = None
-    if lines is not None:
-        queries = list(map(int, b" ".join(unique).split()))
-    elif q >= 8192:
-        source = tokens[first_query]
-        if source == tokens[-2] and tokens[first_query::2].count(source) == q:
+    if lines is None and q >= 8192:
+        source = query_tokens[0]
+        if source == query_tokens[-2] and query_tokens[::2].count(source) == q:
             sources = [int(source)] * q
-            destinations = list(map(int, tokens[first_query + 1::2]))
+            destinations = list(map(int, query_tokens[1::2]))
 
     # Byte equality certifies a uniform weight. Other spellings can use the heap.
     first_weight = tokens[2]
@@ -667,12 +670,9 @@ def main():
     compact_weights = len(first_weight) <= 9 and len(tokens[first_query - 1]) <= 9
     if weight is not None:
         del tokens[2:first_query:3]
-    # Retain the split tokens until the immediate process exit.
-    values = map(int, tokens)
-    graph = build_graph(n, m, values, weight is not None, compact_weights)
+    graph = build_graph(n, map(int, tokens), weight is not None, compact_weights)
     if sources is None:
-        if queries is None:
-            queries = list(values)
+        queries = list(map(int, query_tokens))
         sources = queries[::2]
         destinations = queries[1::2]
     answers = solve_graph(graph, q, sources, destinations, weight, route)

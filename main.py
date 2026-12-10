@@ -1,35 +1,34 @@
 import posix
 import sys
 
-def bq(n, m, Q, aa, aA):
+def bs(n, S, af, aC):
     d = [[] for _ in range(n)]
-    T = islice(Q, (2 if aa else 3) * m)
-    if aa:
-        for a, b in zip(T, T):
+    if af:
+        for a, b in zip(S, S):
             d[a].append(b)
-    elif aA:
-        by = 1 << I
-        for a, b, h in zip(T, T, T):
-            d[a].append(h * by + b)
+    elif aC:
+        bA = 1 << J
+        for a, b, h in zip(S, S, S):
+            d[a].append(h * bA + b)
     else:
-        for a, b, h in zip(T, T, T):
-            d[a].append((h << I) | b)
+        for a, b, h in zip(S, S, S):
+            d[a].append((h << J) | b)
     return d
 
 
-bb = '''
-def az(d):
+bd = '''
+def aB(d):
     N = [u] * len(d)
-    for a, R in enumerate(d):
-        U = -1
+    for a, Q in enumerate(d):
+        T = -1
         M = u
-        for e in R:
+        for e in Q:
             b = e & w
             if b == a:
                 continue
-            if U != -1 and U != b:
+            if T != -1 and T != b:
                 return None
-            U = b
+            T = b
             if e < M:
                 M = e
         N[a] = M
@@ -37,143 +36,143 @@ def az(d):
     # Each exit must end at a sink or lead straight back to the source.
     for a, e in enumerate(N):
         if e != u:
-            aP = N[e & w]
-            if aP != u and (aP & w) != a:
+            aR = N[e & w]
+            if aR != u and (aR & w) != a:
                 return None
     return N
 
 
-def bl(N, v, E):
+def bn(N, v, E):
     L = []
     for a, b in zip(v, E):
         e = N[a]
         if a == b:
             L.append(0)
         elif e != u and (e & w) == b:
-            L.append(e >> I)
+            L.append(e >> J)
         else:
             L.append(-1)
     return L
 '''
 
 
-bj = '''
-def aT(d, a, x, c, G, h):
-    c[a] = G
+bl = '''
+def aV(d, a, x, c, H, h):
+    c[a] = H
     if not x or not d[a]:
         return
 
-    ay = G + u
+    az = H + u
     if h == 0:
-        aG = [a]
-        while aG and x:
-            j = aG.pop()
+        aI = [a]
+        while aI and x:
+            j = aI.pop()
             x.discard(j)
             if not x:
                 break
             for b in d[j]:
-                if c[b] >= ay:
-                    c[b] = G
-                    aG.append(b)
+                if c[b] >= az:
+                    c[b] = H
+                    aI.append(b)
     else:
         al = [a]
-        aM = G + h
+        aO = H + h
         while al and x:
-            aN = []
+            aP = []
             for j in al:
                 x.discard(j)
                 if not x:
                     break
                 for b in d[j]:
-                    if c[b] >= ay:
-                        c[b] = aM
-                        aN.append(b)
-            al = aN
-            aM += h
+                    if c[b] >= az:
+                        c[b] = aO
+                        aP.append(b)
+            al = aP
+            aO += h
 
 
-def bG(d, k, h):
+def bI(d, k, h):
     g = {}
     for a, o in k.items():
         c = g[a] = [u] * len(d)
-        aT(d, a, o, c, 0, h)
+        aV(d, a, o, c, 0, h)
     return g
 '''
 
 
-def aU(R, a):
+def aW(Q, a):
     M = {}
-    for e in R:
+    for e in Q:
         b = e & w
         if b != a and e < M.get(b, u):
             M[b] = e
     return M.values()
 
 
-def ar(d, a, x, c, G, K):
-    F = w
-    D = G + a
-    c[a] = D
+def at(d, a, x, c, H, K):
+    G = w
+    F = H + a
+    c[a] = F
     if not x or not d[a]:
         return
 
-    aX = a + 1
-    H = len(x)
+    aZ = a + 1
+    I = len(x)
     for b in x:
-        K[b] = aX
+        K[b] = aZ
 
-    R = d[a]
-    if len(R) >= 64:
-        f = [G + e for e in aU(R, a)]
+    Q = d[a]
+    if len(Q) >= 64:
+        f = [H + e for e in aW(Q, a)]
         for p in f:
-            c[p & F] = p
+            c[p & G] = p
         heapify(f)
     else:
-        f = [D]
+        f = [F]
 
     while f:
         p = heappop(f)
-        j = p & F
+        j = p & G
         if p != c[j]:
             continue
-        if K[j] == aX:
-            H -= 1
-            if not H:
+        if K[j] == aZ:
+            I -= 1
+            if not I:
                 break
         l = p - j
         for e in d[j]:
-            b = e & F
+            b = e & G
             r = l + e
             if r < c[b]:
                 c[b] = r
                 heappush(f, r)
 
 
-be = '''
-def bA(d, a, x, c):
-    aB = {b for b in x if not d[b]}
-    x.difference_update(aB)
+bg = '''
+def bC(d, a, x, c):
+    aD = {b for b in x if not d[b]}
+    x.difference_update(aD)
     c[a] = a
     f = []
-    for p in aU(d[a], a):
+    for p in aW(d[a], a):
         b = p & w
         c[b] = p
         if d[b]:
             f.append(p)
     heapify(f)
 
-    ax = None
+    ay = None
     while f:
-        if not x and ax is None:
-            ax = max((c[b] >> I for b in aB), default=0)
+        if not x and ay is None:
+            ay = max((c[b] >> J for b in aD), default=0)
         p = heappop(f)
-        if ax is not None and p >> I >= ax:
+        if ay is not None and p >> J >= ay:
             break
         j = p & w
         if p != c[j]:
             continue
         x.discard(j)
-        if not x and not aB:
+        if not x and not aD:
             break
         l = p ^ j
         for e in d[j]:
@@ -186,72 +185,72 @@ def bA(d, a, x, c):
 '''
 
 
-def bE(d, k, y):
-    H = set(k)
-    H.remove(y)
-    aV = {y}
-    V = [y]
-    ap = 32
-    for j in V:
+def bG(d, k, z):
+    I = set(k)
+    I.remove(z)
+    aX = {z}
+    U = [z]
+    aq = 32
+    for j in U:
         for e in d[j]:
-            if not ap:
+            if not aq:
                 return False
-            ap -= 1
+            aq -= 1
             b = e & w
-            if b not in aV:
-                aV.add(b)
-                H.discard(b)
-                if not H:
+            if b not in aX:
+                aX.add(b)
+                I.discard(b)
+                if not I:
                     return True
-                V.append(b)
+                U.append(b)
     return False
 
 
-bh = '''
-def bB(d, y, bD):
+bj = '''
+def bD(d, z, bF):
     c = [u] * len(d)
     ah = [0] * len(d)
-    c[y] = y
-    f = [y]
+    c[z] = z
+    f = [z]
     while f:
         p = heappop(f)
         j = p & w
         if p != c[j]:
             continue
         l = p ^ j
-        F = ah[j] | bD.get(j, 0)
-        ah[j] = F
+        G = ah[j] | bF.get(j, 0)
+        ah[j] = G
         for e in d[j]:
             b = e & w
             r = l + e
             if r < c[b]:
                 c[b] = r
-                ah[b] = F
+                ah[b] = G
                 heappush(f, r)
     return c, ah
 
 
-def bo(d, k, y, g, K):
-    W = {a: 1 << i for i, a in enumerate(k) if a != y}
-    aF, ah = bB(d, y, W)
-    g[y] = aF
-    del k[y]
+def bq(d, k, z, g, K):
+    W = {a: 1 << i for i, a in enumerate(k) if a != z}
+    aH, ah = bD(d, z, W)
+    g[z] = aH
+    del k[z]
     for a, o in k.items():
         c = [u] * len(d)
         P = W[a]
-        aH = {b for b in o if ah[b] & P}
-        ar(d, a, o - aH, c, 0, K)
+        aJ = {b for b in o if ah[b] & P}
+        at(d, a, o - aJ, c, 0, K)
         # A suffix of a shortest path is itself shortest.
-        G = aF[a] & ~w
-        for b in aH:
-            c[b] = aF[b] - G
+        H = aH[a] & ~w
+        for b in aJ:
+            c[b] = aH[b] - H
         g[a] = c
     return g
 '''
 
 
-bd = '''
-def bu(d, k):
+bf = '''
+def bw(d, k):
     # Increasing edges let us settle labels in vertex order.
     for a in range(len(d) - 1, -1, -1):
         for e in d[a]:
@@ -275,49 +274,49 @@ def bu(d, k):
 '''
 
 
-bf = '''
-def bk(d, k):
+bh = '''
+def bm(d, k):
     g = {}
-    W = I
-    F = w
+    W = J
+    G = w
     for a, o in k.items():
         c = g[a] = [u] * len(d)
         c[a] = 0
-        H = len(o)
-        if not H:
+        I = len(o)
+        if not I:
             continue
         K = bytearray(len(d))
         for b in o:
             K[b] = 1
-        ab = ([a], [], [])
+        aa = ([a], [], [])
         ak = []
         l = 0
         # These lists hold the current distance and the next two.
         # Larger jumps enter through the heap when their distance is due.
-        while H:
-            ai, aW, aL = ab
+        while I:
+            ai, aY, aN = aa
             while ak and ak[0] >> W <= l:
-                ai.append(heappop(ak) & F)
+                ai.append(heappop(ak) & G)
             for j in ai:
                 if c[j] != l:
                     continue
                 if K[j]:
-                    H -= 1
-                    if not H:
+                    I -= 1
+                    if not I:
                         break
                 for e in d[j]:
-                    b = e & F
+                    b = e & G
                     h = e >> W
                     r = l + h
                     if r < c[b]:
                         c[b] = r
                         if h <= 2:
-                            ab[h].append(b)
+                            aa[h].append(b)
                         else:
                             heappush(ak, (r << W) | b)
             ai.clear()
-            if aW or aL:
-                ab = (aW, aL, ai)
+            if aY or aN:
+                aa = (aY, aN, ai)
                 l += 1
             elif ak:
                 l = ak[0] >> W
@@ -327,65 +326,65 @@ def bk(d, k):
 '''
 
 
-def aC(d, k):
-    exec(bf, globals())
-    return bk(d, k)
+def aE(d, k):
+    exec(bh, globals())
+    return bm(d, k)
 
 
-bi = '''
-def bp(d, aq, a, b):
-    bv = (d, aq)
-    au = ([u] * len(d), [u] * len(d))
-    au[0][a] = a
-    au[1][b] = b
-    ae = ([a], [b])
+bk = '''
+def br(d, ar, a, b):
+    bx = (d, ar)
+    av = ([u] * len(d), [u] * len(d))
+    av[0][a] = a
+    av[1][b] = b
+    ad = ([a], [b])
     M = u
-    ap = 1024
-    while ae[0] and ae[1]:
+    aq = 1024
+    while ad[0] and ad[1]:
         # The sum of the frontier minima bounds any path still to discover.
-        if ((ae[0][0] >> I) + (ae[1][0] >> I)
-                >= M >> I):
+        if ((ad[0][0] >> J) + (ad[1][0] >> J)
+                >= M >> J):
             return M
-        at = len(ae[0]) > len(ae[1])
-        f = ae[at]
-        c = au[at]
-        bx = au[not at]
+        au = len(ad[0]) > len(ad[1])
+        f = ad[au]
+        c = av[au]
+        bz = av[not au]
         p = heappop(f)
         j = p & w
         if p != c[j]:
             continue
-        ap -= 1
-        if not ap:
+        aq -= 1
+        if not aq:
             return None
         l = p - j
-        for e in bv[at][j]:
-            U = e & w
+        for e in bx[au][j]:
+            T = e & w
             r = l + e
-            if r < c[U]:
-                c[U] = r
+            if r < c[T]:
+                c[T] = r
                 heappush(f, r)
-                aQ = bx[U]
-                if aQ != u:
-                    aK = r + aQ - 2 * U
-                    if aK < M:
-                        M = aK
+                aS = bz[T]
+                if aS != u:
+                    aM = r + aS - 2 * T
+                    if aM < M:
+                        M = aM
     return M
 
 
-def bF(d, k):
+def bH(d, k):
     # Nearby targets often settle before building a reverse graph would pay off.
-    aO = 0
+    aQ = 0
     for a, o in k.items():
-        bw = {e & w for e in d[a]}
-        aO += len(o - bw)
-    if aO < 8:
+        by = {e & w for e in d[a]}
+        aQ += len(o - by)
+    if aQ < 8:
         return None
 
-    aq = [[] for _ in d]
-    for a, an in enumerate(d):
-        for e in an:
+    ar = [[] for _ in d]
+    for a, ao in enumerate(d):
+        for e in ao:
             b = e & w
-            aq[b].append(e - b + a)
+            ar[b].append(e - b + a)
 
     g = {}
     K = [0] * len(d)
@@ -393,23 +392,23 @@ def bF(d, k):
         c = g[a] = [u] * len(d)
         c[a] = a
         for b in o:
-            z = bp(d, aq, a, b)
-            if z is None:
+            D = br(d, ar, a, b)
+            if D is None:
                 c = g[a] = [u] * len(d)
-                ar(d, a, o, c, 0, K)
+                at(d, a, o, c, 0, K)
                 break
-            if z != u:
-                c[b] = z + b
+            if D != u:
+                c[b] = D + b
     return g
 '''
 
 
-bc = '''
-def bs(d, k):
+be = '''
+def bu(d, k):
     g = {}
     # Drain every improvement in a 256-distance block before advancing.
-    Z = I + 8
-    F = w
+    Z = J + 8
+    G = w
     for a, o in k.items():
         c = g[a] = [u] * len(d)
         c[a] = a
@@ -418,53 +417,53 @@ def bs(d, k):
         x = bytearray(len(d))
         for b in o:
             x[b] = 1
-        H = len(o)
-        ab = [[] for _ in range(512)]
-        ab[0].append(a)
-        aR = False
-        for an in ab:
-            for p in an:
-                j = p & F
+        I = len(o)
+        aa = [[] for _ in range(512)]
+        aa[0].append(a)
+        aT = False
+        for ao in aa:
+            for p in ao:
+                j = p & G
                 if p != c[j]:
                     continue
                 if x[j]:
                     x[j] = 0
-                    H -= 1
+                    I -= 1
                 l = p - j
                 for e in d[j]:
-                    b = e & F
+                    b = e & G
                     r = l + e
                     if r < c[b]:
                         A = r >> Z
                         if A < 512:
                             c[b] = r
-                            ab[A].append(r)
+                            aa[A].append(r)
                         else:
-                            aR = True
-            if not H:
+                            aT = True
+            if not I:
                 break
         # Paths leaving the bounded range cannot improve a label inside it.
         # Restart only if some queried targets could still need those paths.
-        if aR and H:
+        if aT and I:
             c = g[a] = [u] * len(d)
-            ar(d, a, o, c, 0, [0] * len(d))
+            at(d, a, o, c, 0, [0] * len(d))
     return g
 '''
 
 
-ba = '''
-def aS(d, a, c):
-    F = w
+bc = '''
+def aU(d, a, c):
+    G = w
     c[a] = a
     f = [a]
     while f:
         p = heappop(f)
-        j = p & F
+        j = p & G
         if p != c[j]:
             continue
         l = p - j
         for e in d[j]:
-            b = e & F
+            b = e & G
             r = l + e
             if r < c[b]:
                 c[b] = r
@@ -472,219 +471,220 @@ def aS(d, a, c):
 '''
 
 
-def br(d, k, bt):
-    bH = max(64, len(d) // 4)
+def bt(d, k, bv):
+    bJ = max(64, len(d) // 4)
     if (len(d) >= 1024 and 2 <= len(k) <= 8
             and 8 <= sum(map(len, k.values())) <= 64):
-        exec(bi, globals())
-        g = bF(d, k)
+        exec(bk, globals())
+        g = bH(d, k)
         if g is not None:
             return g
-    if bt and all(len(o) >= 128 for o in k.values()):
-        exec(bc, globals())
-        return bs(d, k)
+    if bv and all(len(o) >= 128 for o in k.values()):
+        exec(be, globals())
+        return bu(d, k)
     # The highest-numbered vertex can only have non-increasing edges.
     if len(d) >= 256 and not d[-1]:
         for j in k:
             if any(e & w <= j for e in d[j][:8]):
                 break
         else:
-            exec(bd, globals())
-            g = bu(d, k)
+            exec(bf, globals())
+            g = bw(d, k)
             if g is not None:
                 return g
     g = {}
     K = [0] * len(d)
     if 2 <= len(k) <= 8 and all(len(o) >= 128 for o in k.values()):
-        y = min(k)
-        if bE(d, k, y):
-            exec(bh, globals())
-            return bo(d, k, y, g, K)
+        z = min(k)
+        if bG(d, k, z):
+            exec(bj, globals())
+            return bq(d, k, z, g, K)
 
     for a, o in k.items():
         c = g[a] = [u] * len(d)
-        R = d[a]
-        if (o and len(k) == 1 and len(R) >= bH
-                and sum(not d[e & w] for e in R) * 2 >= len(R)):
-            exec(be, globals())
-            bA(d, a, o, c)
-        elif len(d) >= 4096 and len(R) < 64 and 3 * len(o) >= len(d):
-            if "aS" not in globals():
-                exec(ba, globals())
-            aS(d, a, c)
+        Q = d[a]
+        if (o and len(k) == 1 and len(Q) >= bJ
+                and sum(not d[e & w] for e in Q) * 2 >= len(Q)):
+            exec(bg, globals())
+            bC(d, a, o, c)
+        elif len(d) >= 4096 and len(Q) < 64 and 3 * len(o) >= len(d):
+            if "aU" not in globals():
+                exec(bc, globals())
+            aU(d, a, c)
         else:
-            ar(d, a, o, c, 0, K)
+            at(d, a, o, c, 0, K)
     return g
 
 
-def bn(d, v, E, ac, h, ag):
-    Z = I if h is None else 0
-    if len(ac) <= 8:
-        if len(ac) == 1:
-            a = next(iter(ac))
+def bp(d, v, E, ab, h, ae):
+    Z = J if h is None else 0
+    if len(ab) <= 8:
+        if len(ab) == 1:
+            a = next(iter(ab))
             o = set(E)
             o.discard(a)
             k = {a: o}
         else:
-            k = {a: set() for a in ac}
+            k = {a: set() for a in ab}
             for a, b in zip(v, E):
                 if a != b:
                     k[a].add(b)
 
         if h is not None:
-            g = bG(d, k, h)
-        elif ag == 1:
-            g = aC(d, k)
+            g = bI(d, k, h)
+        elif ae == 1:
+            g = aE(d, k)
             Z = 0
         else:
-            g = br(d, k, ag == 2)
+            g = bt(d, k, ae == 2)
         if len(g) == 1:
             c = next(iter(g.values()))
-            return [-1 if c[b] == u else c[b] >> Z
+            return [-1 if (D := c[b]) == u else D >> Z
                     for b in E]
-        return [-1 if g[a][b] == u else g[a][b] >> Z
+        return [-1 if (D := g[a][b]) == u else D >> Z
                 for a, b in zip(v, E)]
 
-    exec(bg, globals())
-    return bm(d, v, E, h, Z)
+    exec(bi, globals())
+    return bo(d, v, E, h, Z)
 
 
-bg = '''
-def bm(d, v, E, h, Z):
+bi = '''
+def bo(d, v, E, h, Z):
     L = [-1] * len(v)
     k = {}
-    for aw, (a, b) in enumerate(zip(v, E)):
+    for ax, (a, b) in enumerate(zip(v, E)):
         if a == b:
-            L[aw] = 0
+            L[ax] = 0
         else:
-            k.setdefault(a, []).append((b, aw))
+            k.setdefault(a, []).append((b, ax))
 
     c = [u] * len(d)
     K = [0] * len(d) if h is None else None
-    G = 0
+    H = 0
     for a, o in k.items():
         x = {b for b, _ in o}
         # Labels from earlier searches lie above the current distance window.
-        G -= u
+        H -= u
         if h is None:
-            ar(d, a, x, c, G, K)
+            at(d, a, x, c, H, K)
         else:
-            aT(d, a, x, c, G, h)
-        ay = G + u
-        for b, aw in o:
-            z = c[b]
-            if z < ay:
-                L[aw] = (z - G) >> Z
+            aV(d, a, x, c, H, h)
+        az = H + u
+        for b, ax in o:
+            D = c[b]
+            if D < az:
+                L[ax] = (D - H) >> Z
     return L
 '''
 
 
-def bC(d, q, v, E, h, ag):
-    ac = set(v)
-    if h is None and q >= 1024 and len(ac) * 4 >= len(d):
-        exec(bb, globals())
-        N = az(d)
+def bE(d, q, v, E, h, ae):
+    ab = set(v)
+    if h is None and q >= 1024 and len(ab) * 4 >= len(d):
+        exec(bd, globals())
+        N = aB(d)
         if N is not None:
-            return bl(N, v, E)
-    return bn(d, v, E, ac, h, ag)
+            return bn(N, v, E)
+    return bp(d, v, E, ab, h, ae)
 
 
-def aZ(S, aj):
-    with open(S, "wb") as O:
+def bb(R, aj):
+    with open(R, "wb") as O:
         O.write(aj)
 
 
 def B():
-    global I, w, u, heapify, heappop, heappush, islice
+    global J, w, u, heapify, heappop, heappush
     if len(sys.argv) > 1:
-        aJ, aE = sys.argv[1:]
+        aL, aG = sys.argv[1:]
     else:
-        aD, = posix.listdir("/input")
-        aJ = "/input/" + aD
-        aE = "/output/" + aD[:-3] + ".out"
+        aF, = posix.listdir("/input")
+        aL = "/input/" + aF
+        aG = "/output/" + aF[:-3] + ".out"
 
-    with open(aJ, "rb") as aI:
-        n, m, q = map(int, aI.readline().split())
-        af = aI.read()
+    with open(aL, "rb") as aK:
+        n, m, q = map(int, aK.readline().split())
+        V = aK.read()
     if not m:
-        Q = iter(af.split())
-        aj = b"".join([b"0\n" if s == t else b"-1\n" for s, t in zip(Q, Q)])
-        aZ(aE, aj)
+        ag = iter(V.split())
+        aj = b"".join([b"0\n" if s == t else b"-1\n" for s, t in zip(ag, ag)])
+        bb(aG, aj)
         posix._exit(0)
 
     import gc
-    from itertools import islice
 
     gc.disable()
-    I = (n - 1).bit_length()
-    w = (1 << I) - 1
-    u = 10**18 << I
+    J = (n - 1).bit_length()
+    w = (1 << J) - 1
+    u = 10**18 << J
 
     Y = None
     # A query line is at most 12 bytes, including its LF.
-    if q >= 8192 and (
-            len(set(af[-780:].rsplit(b"\n", 65)[1:-1])) <= 32
-            or q >= 16384 and len(set(af[-3084:].rsplit(b"\n", 257)[1:-1])) <= 64):
-        Y = af.rsplit(b"\n", q + 1)
-        af = Y.pop(0)
+    if q >= 8192 and V.endswith(b"\n") and (
+            (X := len(set(V[-780:].rsplit(b"\n", 65)[1:-1]))) <= 32
+            or q >= 16384 and len(set(V[-3084:].rsplit(b"\n", 257)[1:-1])) <= 64
+            or q <= 24000 and X <= 62
+            and len(set(V[-12300:].rsplit(b"\n", 1025)[1:-1])) <= 700):
+        Y = V.rsplit(b"\n", q + 1)
+        V = Y.pop(0)
         Y.pop()
-        aY = dict.fromkeys(Y)
+        ba = dict.fromkeys(Y)
 
-    J = af.split()
-    del af
-    X = 3 * m
-    ad = None
+    ac = 3 * m
+    if Y is None:
+        C = V.split(None, ac)
+        an = C.pop().split()
+    else:
+        C = V.split()
+        an = b" ".join(ba).split()
+    del V
+
     v = None
-    if Y is not None:
-        ad = list(map(int, b" ".join(aY).split()))
-    elif q >= 8192:
-        a = J[X]
-        if a == J[-2] and J[X::2].count(a) == q:
+    if Y is None and q >= 8192:
+        a = an[0]
+        if a == an[-2] and an[::2].count(a) == q:
             v = [int(a)] * q
-            E = list(map(int, J[X + 1::2]))
+            E = list(map(int, an[1::2]))
 
     # Byte equality certifies a uniform weight. Other spellings can use the heap.
-    av = J[2]
+    aw = C[2]
     h = None
-    if av == J[3 * (m // 2) + 2] == J[X - 1]:
-        ao = J[2:X:3]
-        if ao.count(av) == m:
-            h = int(av)
-        del ao
+    if aw == C[3 * (m // 2) + 2] == C[ac - 1]:
+        ap = C[2:ac:3]
+        if ap.count(aw) == m:
+            h = int(aw)
+        del ap
     # This sample selects a strategy. The heap also handles every larger weight.
     if h is not None:
-        exec(bj, globals())
+        exec(bl, globals())
     else:
         from _heapq import heapify, heappop, heappush
     am = (h is None and m >= 1024 and
-             sum(C not in (b"0", b"1", b"2")
-                 for C in J[2:X:3 * (m // 16)]) <= 1)
-    ag = int(am)
+             sum(y not in (b"0", b"1", b"2")
+                 for y in C[2:ac:3 * (m // 16)]) <= 1)
+    ae = int(am)
     if (h is None and not am and 3 * n <= m <= 5 * n
-            and all(len(C) <= 5
-                    for C in J[2:X:3 * max(1, m // 24)])):
-        ag = 2
-    aA = len(av) <= 9 and len(J[X - 1]) <= 9
+            and all(len(y) <= 5
+                    for y in C[2:ac:3 * max(1, m // 24)])):
+        ae = 2
+    aC = len(aw) <= 9 and len(C[ac - 1]) <= 9
     if h is not None:
-        del J[2:X:3]
-    # Retain the split tokens until the immediate process exit.
-    Q = map(int, J)
-    d = bq(n, m, Q, h is not None, aA)
+        del C[2:ac:3]
+    d = bs(n, map(int, C), h is not None, aC)
     if v is None:
-        if ad is None:
-            ad = list(Q)
-        v = ad[::2]
-        E = ad[1::2]
-    L = bC(d, q, v, E, h, ag)
+        aA = list(map(int, an))
+        v = aA[::2]
+        E = aA[1::2]
+    L = bE(d, q, v, E, h, ae)
     if Y is None and len(L) >= 8192:
         aj = (b"%d" + b"\n%d" * (len(L) - 1)) % tuple(L)
     else:
         O = map(str, L)
         if Y is not None:
-            bz = dict(zip(aY, O))
-            O = map(bz.__getitem__, Y)
+            bB = dict(zip(ba, O))
+            O = map(bB.__getitem__, Y)
         aj = "\n".join(O).encode()
-    aZ(aE, aj)
+    bb(aG, aj)
     posix._exit(0)
 
 
