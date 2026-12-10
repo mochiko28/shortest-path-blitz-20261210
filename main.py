@@ -3,8 +3,7 @@ import posix
 import sys
 from itertools import islice
 
-if __name__ != "__main__":
-    from _heapq import heapify, heappop, heappush
+from _heapq import heapify, heappop, heappush
 
 
 NODE_BITS = 15
@@ -22,14 +21,6 @@ def build_graph(n, m, values, uniform):
     else:
         for source, target, weight in zip(edges, edges, edges):
             graph[source].append((weight << NODE_BITS) | target)
-        for source, outgoing in enumerate(graph):
-            if len(outgoing) >= 64:
-                best = {}
-                for edge in outgoing:
-                    target = edge & NODE_MASK
-                    if target != source and edge < best.get(target, WINDOW):
-                        best[target] = edge
-                graph[source] = list(best.values())
     return graph
 
 
@@ -105,6 +96,15 @@ def search_uniform(graph, source, pending, dist, offset, weight):
             next_distance += weight
 
 
+def seed_row(outgoing, source):
+    best = {}
+    for edge in outgoing:
+        target = edge & NODE_MASK
+        if target != source and edge < best.get(target, WINDOW):
+            best[target] = edge
+    return best.values()
+
+
 def search_heap(graph, source, pending, dist, offset, wanted):
     mask = NODE_MASK
     first = offset + source
@@ -119,8 +119,7 @@ def search_heap(graph, source, pending, dist, offset, wanted):
 
     outgoing = graph[source]
     if len(outgoing) >= 64:
-        # These destinations are distinct and the source has no self-loop.
-        heap = [offset + edge for edge in outgoing] if offset else outgoing.copy()
+        heap = [offset + edge for edge in seed_row(outgoing, source)]
         for key in heap:
             dist[key & mask] = key
         heapify(heap)
@@ -150,7 +149,7 @@ def search_leaf_heap(graph, source, pending, dist):
     pending.difference_update(leaves)
     dist[source] = source
     heap = []
-    for key in graph[source]:
+    for key in seed_row(graph[source], source):
         target = key & NODE_MASK
         dist[target] = key
         if graph[target]:
@@ -249,12 +248,9 @@ def forward_labels(graph, groups):
 
 def dense_heap_labels(graph, groups):
     wide = max(64, len(graph) // 4)
-    for source in groups:
-        if len(graph[source]) >= wide:
-            labels = forward_labels(graph, groups)
-            if labels is not None:
-                return labels
-            break
+    labels = forward_labels(graph, groups)
+    if labels is not None:
+        return labels
     labels = {}
     wanted = [0] * len(graph)
     if 2 <= len(groups) <= 8 and all(len(targets) >= 128 for targets in groups.values()):
@@ -320,33 +316,25 @@ def answer_queries(graph, sources, destinations, distinct_sources, weight):
     for index, (source, target) in enumerate(zip(sources, destinations)):
         if source == target:
             answers[index] = 0
-        elif graph[source]:
-            targets = groups.get(source)
-            if targets is None:
-                targets = groups[source] = {}
-            indices = targets.get(target)
-            if indices is None:
-                targets[target] = [index]
-            else:
-                indices.append(index)
+        else:
+            groups.setdefault(source, []).append((target, index))
 
     dist = [WINDOW] * len(graph)
     wanted = [0] * len(graph) if weight is None else None
     offset = 0
     for source, targets in groups.items():
+        pending = {target for target, _ in targets}
         # Labels from earlier searches lie above the current distance window.
         offset -= WINDOW
         if weight is None:
-            search_heap(graph, source, targets, dist, offset, wanted)
+            search_heap(graph, source, pending, dist, offset, wanted)
         else:
-            search_uniform(graph, source, set(targets), dist, offset, weight)
+            search_uniform(graph, source, pending, dist, offset, weight)
         old_label = offset + WINDOW
-        for target, indices in targets.items():
+        for target, index in targets:
             value = dist[target]
             if value < old_label:
-                distance = (value - offset) >> shift
-                for index in indices:
-                    answers[index] = distance
+                answers[index] = (value - offset) >> shift
     return answers
 
 
@@ -360,18 +348,11 @@ def solve_graph(graph, q, sources, destinations, weight):
 
 
 def write_output(path, data):
-    fd = posix.open(path, posix.O_WRONLY | posix.O_CREAT | posix.O_TRUNC, 0o666)
-    written = posix.write(fd, data)
-    if written < len(data):
-        remaining = memoryview(data)[written:]
-        while remaining:
-            remaining = remaining[posix.write(fd, remaining):]
-    posix.close(fd)
+    with open(path, "wb") as output:
+        output.write(data)
 
 
 def main():
-    global heapify, heappop, heappush
-
     if len(sys.argv) > 1:
         input_path, output_path = sys.argv[1:]
     else:
@@ -402,13 +383,6 @@ def main():
     del raw
     first_query = 3 * m
     source = tokens[first_query]
-    if (source == tokens[first_query + 1]
-            and tokens[first_query::2] == tokens[first_query + 1::2]):
-        write_output(output_path, b"0\n" * q)
-        posix._exit(0)
-
-    from _heapq import heapify, heappop, heappush
-
     sources = None
     if (q >= 8192 and lines is None and source == tokens[-2]
             and tokens[first_query::2].count(source) == q):
@@ -416,10 +390,15 @@ def main():
         destinations = list(map(int, tokens[first_query + 1::2]))
 
     # Byte equality certifies a uniform weight. Other spellings can use the heap.
-    weights = tokens[2:first_query:3]
-    weight = int(weights[0]) if weights.count(weights[0]) == m else None
+    first_weight = tokens[2]
+    weight = None
+    if first_weight == tokens[3 * (m // 2) + 2] == tokens[first_query - 1]:
+        weights = tokens[2:first_query:3]
+        if weights.count(first_weight) == m:
+            weight = int(first_weight)
+        del weights
     values = map(int, tokens)
-    del weights, tokens
+    del tokens
     graph = build_graph(n, m, values, weight is not None)
     if sources is None:
         queries = list(values)
