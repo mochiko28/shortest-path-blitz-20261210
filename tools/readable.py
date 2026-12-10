@@ -1,6 +1,7 @@
 import posix
 import sys
 
+_BULK_GRAPH_SOURCE = '''
 def build_graph(n, edges, uniform, compact_weights):
     graph = [[] for _ in range(n)]
     if uniform:
@@ -14,6 +15,36 @@ def build_graph(n, edges, uniform, compact_weights):
         for source, target, weight in zip(edges, edges, edges):
             graph[source].append((weight << NODE_BITS) | target)
     return graph
+
+
+def build_bulk_graph(n, m, tokens, first_query):
+    global heapify, heappop, heappush
+    # Byte equality certifies a uniform weight. Other spellings can use the heap.
+    first_weight = tokens[2]
+    weight = None
+    if first_weight == tokens[3 * (m // 2) + 2] == tokens[first_query - 1]:
+        weights = tokens[2:first_query:3]
+        if weights.count(first_weight) == m:
+            weight = int(first_weight)
+        del weights
+    if weight is not None:
+        exec(_UNIFORM_SOURCE, globals())
+    else:
+        from _heapq import heapify, heappop, heappush
+    light = False
+    if weight is None and m >= 1024:
+        sample = tokens[2:first_query:3 * (m // 16)]
+        light = len(sample) - sample.count(b"0") - sample.count(b"1") - sample.count(b"2") <= 1
+    route = int(light)
+    if (weight is None and not light and 3 * n <= m <= 5 * n
+            and max(map(len, tokens[2:first_query:3 * max(1, m // 24)])) <= 5):
+        route = 2
+    compact_weights = len(first_weight) <= 9 and len(tokens[first_query - 1]) <= 9
+    if weight is not None:
+        del tokens[2:first_query:3]
+    graph = build_graph(n, map(int, tokens), weight is not None, compact_weights)
+    return graph, weight, route
+'''
 
 
 _CLOSED_EXITS_SOURCE = '''
@@ -524,11 +555,6 @@ def _light_weight_labels(graph, groups):
 '''
 
 
-def light_weight_labels(graph, groups):
-    exec(_LIGHT_SOURCE, globals())
-    return _light_weight_labels(graph, groups)
-
-
 _SPARSE_TARGETS_SOURCE = '''
 def bidirectional_distance(graph, reverse, source, target):
     graphs = (graph, reverse)
@@ -771,15 +797,6 @@ def sources_are_nearby(graph, groups, root):
 
 def dense_heap_labels(graph, groups, distance_blocks):
     wide = max(64, len(graph) // 4)
-    if (len(graph) >= 1024 and 2 <= len(groups) <= 8
-            and 8 <= sum(map(len, groups.values())) <= 64):
-        exec(_SPARSE_TARGETS_SOURCE, globals())
-        labels = sparse_target_labels(graph, groups)
-        if labels is not None:
-            return labels
-    if distance_blocks and min(map(len, groups.values()), default=128) >= 128:
-        exec(_DISTANCE_BLOCK_SOURCE, globals())
-        return distance_block_labels(graph, groups)
     if len(graph) >= 4096 and 2 <= len(groups) <= 8 and min(map(len, groups.values()), default=128) >= 128:
         n = len(graph)
         for root in groups:
@@ -916,6 +933,48 @@ def filter_component_queries(graph, groups):
 
 
 # Edgeless inputs and successful small agendas skip the general dispatcher.
+_FEW_SOURCE = '''
+def answer_few_sources(graph, sources, destinations, distinct_sources, weight, route):
+    shift = NODE_BITS if weight is None else 0
+    if len(distinct_sources) == 1:
+        source = next(iter(distinct_sources))
+        targets = set(destinations)
+        targets.discard(source)
+        groups = {source: targets}
+    else:
+        groups = {source: set() for source in distinct_sources}
+        for source, target in zip(sources, destinations):
+            groups[source].add(target)
+        for source, targets in groups.items():
+            targets.discard(source)
+
+    if weight is not None:
+        labels = uniform_labels(graph, groups, weight)
+    elif route == 1:
+        exec(_LIGHT_SOURCE, globals())
+        labels = _light_weight_labels(graph, groups)
+        shift = 0
+    elif route == 2 and min(map(len, groups.values()), default=128) >= 128:
+        exec(_DISTANCE_BLOCK_SOURCE, globals())
+        labels = distance_block_labels(graph, groups)
+    else:
+        labels = None
+        if (len(graph) >= 1024 and 2 <= len(groups) <= 8
+                and 8 <= sum(map(len, groups.values())) <= 64):
+            exec(_SPARSE_TARGETS_SOURCE, globals())
+            labels = sparse_target_labels(graph, groups)
+        if labels is None:
+            exec(_DENSE_SOURCE, globals())
+            labels = dense_heap_labels(graph, groups, route == 2)
+    if len(labels) == 1:
+        dist = next(iter(labels.values()))
+        return [-1 if (value := dist[target]) == WINDOW else value >> shift
+                for target in destinations]
+    return [-1 if (value := labels[source][target]) == WINDOW else value >> shift
+            for source, target in zip(sources, destinations)]
+'''
+
+
 _QUERY_SOURCE = '''
 def prepare_queries(query_tokens, lines, q, wide_uniform):
     sources = None
@@ -945,37 +1004,12 @@ def prepare_queries(query_tokens, lines, q, wide_uniform):
 
 
 def answer_queries(graph, sources, destinations, distinct_sources, weight, route):
-    shift = NODE_BITS if weight is None else 0
-    if weight is None and len(distinct_sources) > 8:
-        exec(_HEAP_SOURCE, globals())
     if len(distinct_sources) <= 8:
-        if len(distinct_sources) == 1:
-            source = next(iter(distinct_sources))
-            targets = set(destinations)
-            targets.discard(source)
-            groups = {source: targets}
-        else:
-            groups = {source: set() for source in distinct_sources}
-            for source, target in zip(sources, destinations):
-                groups[source].add(target)
-            for source, targets in groups.items():
-                targets.discard(source)
-
-        if weight is not None:
-            labels = uniform_labels(graph, groups, weight)
-        elif route == 1:
-            labels = light_weight_labels(graph, groups)
-            shift = 0
-        else:
-            exec(_DENSE_SOURCE, globals())
-            labels = dense_heap_labels(graph, groups, route == 2)
-        if len(labels) == 1:
-            dist = next(iter(labels.values()))
-            return [-1 if (value := dist[target]) == WINDOW else value >> shift
-                    for target in destinations]
-        return [-1 if (value := labels[source][target]) == WINDOW else value >> shift
-                for source, target in zip(sources, destinations)]
-
+        exec(_FEW_SOURCE, globals())
+        return answer_few_sources(graph, sources, destinations, distinct_sources, weight, route)
+    shift = NODE_BITS if weight is None else 0
+    if weight is None:
+        exec(_HEAP_SOURCE, globals())
     exec(_MANY_SOURCES, globals())
     return answer_many_sources(graph, sources, destinations, weight, shift)
 
@@ -997,6 +1031,16 @@ def write_output(path, data):
 
 
 _SMALL_AGENDA_SOURCE = '''
+def solve_tiny_input(n, m, raw):
+    tokens = raw.split()
+    graph = [[] for _ in range(n)]
+    edges = map(int, tokens[:3 * m])
+    for source, target, weight in zip(edges, edges, edges):
+        graph[source].append((weight << NODE_BITS) | target)
+    queries = list(map(int, tokens[3 * m:]))
+    return answer_small_agenda(graph, queries[::2], queries[1::2])
+
+
 def answer_small_agenda(graph, sources, destinations):
     labels = {}
     mask = NODE_MASK
@@ -1080,11 +1124,11 @@ def build_streamed_graph(n, m, raw, query_tokens):
             trailing = chunk[used:]
             del chunk[used:]
         if light_misses <= 1:
-            light_misses += sum(token not in (b"0", b"1", b"2")
-                                for token in chunk[(2 - offset) % light_step::light_step])
+            sample = chunk[(2 - offset) % light_step::light_step]
+            light_misses += len(sample) - sample.count(b"0") - sample.count(b"1") - sample.count(b"2")
         if sample_road and short_weights:
-            short_weights = all(len(token) <= 5
-                                for token in chunk[(2 - offset) % road_step::road_step])
+            sample = chunk[(2 - offset) % road_step::road_step]
+            short_weights = max(map(len, sample), default=0) <= 5
         edges = map(int, chunk)
         for source, target, weight in zip(edges, edges, edges):
             graph[source].append(weight * radix + target)
@@ -1122,6 +1166,13 @@ def main():
     NODE_MASK = (1 << NODE_BITS) - 1
     WINDOW = 10**18 << NODE_BITS
 
+    if n <= 128 and m <= 256 and q <= 128:
+        exec(_SMALL_AGENDA_SOURCE, globals())
+        answers = solve_tiny_input(n, m, raw)
+        if answers is not None:
+            write_output(output_path, "\n".join(map(str, answers)).encode())
+            posix._exit(0)
+
     lines = None
     # A query line is at most 12 bytes, including its LF.
     if q >= 8192 and raw.endswith(b"\n") and (
@@ -1145,7 +1196,6 @@ def main():
         from _heapq import heapify, heappop, heappush
         graph, query_tokens, route = build_streamed_graph(n, m, raw, query_tokens)
         weight = None
-        small_agenda = False
         del raw
     else:
         first_query = 3 * m
@@ -1155,48 +1205,12 @@ def main():
         else:
             tokens = raw.split()
         del raw
-        # Byte equality certifies a uniform weight. Other spellings can use the heap.
-        first_weight = tokens[2]
-        weight = None
-        if first_weight == tokens[3 * (m // 2) + 2] == tokens[first_query - 1]:
-            weights = tokens[2:first_query:3]
-            if weights.count(first_weight) == m:
-                weight = int(first_weight)
-            del weights
-        # This sample selects a strategy. The heap also handles every larger weight.
-        small_agenda = weight is None and n <= 128 and m <= 256 and q <= 128
-        if weight is not None:
-            exec(_UNIFORM_SOURCE, globals())
-        elif not small_agenda:
-            from _heapq import heapify, heappop, heappush
-        light = (weight is None and m >= 1024 and
-                 sum(token not in (b"0", b"1", b"2")
-                     for token in tokens[2:first_query:3 * (m // 16)]) <= 1)
-        route = int(light)
-        if (weight is None and not light and 3 * n <= m <= 5 * n
-                and all(len(token) <= 5
-                        for token in tokens[2:first_query:3 * max(1, m // 24)])):
-            route = 2
-        compact_weights = len(first_weight) <= 9 and len(tokens[first_query - 1]) <= 9
-        if weight is not None:
-            del tokens[2:first_query:3]
-        graph = build_graph(n, map(int, tokens), weight is not None, compact_weights)
-    # Finish query setup
-    answers = None
-    if small_agenda:
-        queries = list(map(int, query_tokens))
-        sources = queries[::2]
-        destinations = queries[1::2]
-        exec(_SMALL_AGENDA_SOURCE, globals())
-        answers = answer_small_agenda(graph, sources, destinations)
-        if answers is None:
-            from _heapq import heapify, heappop, heappush
-    if answers is None:
-        exec(_QUERY_SOURCE, globals())
-        if not small_agenda:
-            wide_uniform = weight is not None and weight >= 1 << 30
-            sources, destinations = prepare_queries(query_tokens, lines, q, wide_uniform)
-        answers = solve_graph(graph, q, sources, destinations, weight, route)
+        exec(_BULK_GRAPH_SOURCE, globals())
+        graph, weight, route = build_bulk_graph(n, m, tokens, first_query)
+    exec(_QUERY_SOURCE, globals())
+    wide_uniform = weight is not None and weight >= 1 << 30
+    sources, destinations = prepare_queries(query_tokens, lines, q, wide_uniform)
+    answers = solve_graph(graph, q, sources, destinations, weight, route)
     if lines is None and len(answers) >= 8192:
         data = (b"%d" + b"\n%d" * (len(answers) - 1)) % tuple(answers)
     else:
