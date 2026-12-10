@@ -250,6 +250,39 @@ def search_leaf_heap(graph, source, pending, dist):
 
 
 
+_NATURAL_CHAIN_SOURCE = '''
+def chain_labels(graph):
+    # A nondecreasing prefix is a shortest-path potential if every arc
+    # respects it and every consecutive step has a tight edge.
+    dist = [WINDOW] * len(graph)
+    bounds = dist.copy()
+    mask = NODE_MASK
+    distance = 0
+    for node, outgoing in enumerate(graph):
+        key = distance + node
+        if key > bounds[node]:
+            return None
+        dist[node] = key
+        next_key = WINDOW
+        successor = node + 1
+        for edge in outgoing:
+            target = edge & mask
+            if target == successor:
+                if edge < next_key:
+                    next_key = edge
+            elif target > successor:
+                candidate = distance + edge
+                if candidate < bounds[target]:
+                    bounds[target] = candidate
+        if next_key == WINDOW and successor < len(graph):
+            return None
+        distance += next_key - successor
+    return dist
+
+
+'''
+
+
 _SHARED_SOURCE = '''
 def shared_labels(graph, root, source_bits):
     dist = [WINDOW] * len(graph)
@@ -276,13 +309,23 @@ def shared_labels(graph, root, source_bits):
 
 def answer_shared(graph, groups, root, labels, wanted):
     bits = {source: 1 << i for i, source in enumerate(groups) if source != root}
-    root_dist, ancestors = shared_labels(graph, root, bits)
+    chain = None
+    if root == 0 and len(graph[0]) < 16 and any(edge & NODE_MASK == 1 for edge in graph[0]):
+        exec(_NATURAL_CHAIN_SOURCE, globals())
+        chain = chain_labels(graph)
+    if chain is None:
+        root_dist, ancestors = shared_labels(graph, root, bits)
+    else:
+        root_dist = chain
     labels[root] = root_dist
     del groups[root]
     for source, targets in groups.items():
         dist = [WINDOW] * len(graph)
         bit = bits[source]
-        certified = {target for target in targets if ancestors[target] & bit}
+        if chain is None:
+            certified = {target for target in targets if ancestors[target] & bit}
+        else:
+            certified = {target for target in targets if target >= source}
         search_heap(graph, source, targets - certified, dist, 0, wanted)
         # A suffix of a shortest path is itself shortest.
         offset = root_dist[source] & ~NODE_MASK
@@ -377,7 +420,23 @@ def _light_weight_labels(graph, groups):
     labels = {}
     bits = NODE_BITS
     mask = NODE_MASK
+    root = partner = None
+    for source in groups:
+        if len(graph[source]) > 32:
+            continue
+        for edge in graph[source]:
+            target = edge & mask
+            if (target != source and edge >> bits <= 1 and target in groups
+                    and len(graph[target]) <= 32 and source in graph[target]):
+                root, partner = source, target
+                break
+        if partner is not None:
+            break
+    if partner is not None:
+        groups = {root: groups[root], **groups}
     for source, targets in groups.items():
+        if source in labels:
+            continue
         dist = labels[source] = [WINDOW] * len(graph)
         dist[source] = 0
         remaining = len(targets)
@@ -421,6 +480,25 @@ def _light_weight_labels(graph, groups):
                 distance = heavy[0] >> bits
             else:
                 break
+        # Reuse only after the ordinary root search has exhausted its frontier.
+        if source == root and remaining:
+            root_dist = labels[root]
+            if not root_dist[partner]:
+                labels[partner] = root_dist
+            else:
+                # The direct arcs give d(root, partner) = 1 and d(partner, root) = 0.
+                # A partner path improves on the root label iff every edge is tight.
+                dist = labels[partner] = root_dist.copy()
+                dist[partner] = 0
+                reachable = [partner]
+                for node in reachable:
+                    distance = root_dist[node]
+                    for edge in graph[node]:
+                        target = edge & mask
+                        candidate = distance + (edge >> bits)
+                        if candidate == root_dist[target] == dist[target]:
+                            dist[target] = candidate - 1
+                            reachable.append(target)
     return labels
 '''
 
@@ -556,24 +634,96 @@ def distance_block_labels(graph, groups):
 
 _BROAD_SOURCE = '''
 def search_broad(graph, source, dist):
+    unseen = WINDOW
     mask = NODE_MASK
-    rows = graph.copy()
     dist[source] = source
     heap = [source]
     while heap:
         key = heappop(heap)
         node = key & mask
-        outgoing = rows[node]
-        if not outgoing:
+        if key is not dist[node]:
             continue
-        rows[node] = None
+        outgoing = graph[node]
         distance = key - node
         for edge in outgoing:
             target = edge & mask
             candidate = distance + edge
-            if candidate < dist[target]:
+            # Forward first discoveries through a bounded singleton corridor.
+            # Queue later improvements so they can become stale before forwarding.
+            remaining = 32
+            while candidate < (previous := dist[target]):
                 dist[target] = candidate
-                heappush(heap, candidate)
+                row = graph[target]
+                degree = len(row)
+                if not degree:
+                    break
+                if degree != 1 or not remaining or previous is not unseen:
+                    heappush(heap, candidate)
+                    break
+                remaining -= 1
+                following, = row
+                candidate += following - target
+                target = following & mask
+'''
+
+
+_ORDERED_CHAIN_SOURCE = '''
+def ordered_chain_labels(graph, groups, root, direction):
+    n = len(graph)
+    start = root if direction == 1 else n - 1 - root
+    order = list(range(n))
+    if direction == -1:
+        order.reverse()
+    order = order[start:] + order[:start]
+    ranks = list(range(n - start, n)) + list(range(n - start))
+    if direction == -1:
+        ranks.reverse()
+    dist = [WINDOW] * n
+    bounds = dist.copy()
+    mask = NODE_MASK
+    distance = 0
+    for rank, node in enumerate(order):
+        key = distance + node
+        if key > bounds[node]:
+            return None
+        dist[node] = key
+        successor_rank = rank + 1
+        if successor_rank == n:
+            break
+        next_key = WINDOW
+        for edge in graph[node]:
+            target = edge & mask
+            target_rank = ranks[target]
+            if target_rank == successor_rank:
+                if edge < next_key:
+                    next_key = edge
+            elif target_rank > successor_rank:
+                candidate = distance + edge
+                if candidate < bounds[target]:
+                    bounds[target] = candidate
+        if next_key == WINDOW:
+            return None
+        distance += next_key - order[successor_rank]
+
+    labels = {root: dist}
+    heap_loaded = False
+    for source, targets in groups.items():
+        if source == root:
+            continue
+        source_rank = ranks[source]
+        prefix = {target for target in targets if ranks[target] < source_rank}
+        source_dist = labels[source] = [WINDOW] * n
+        if prefix:
+            if not heap_loaded:
+                exec(_HEAP_SOURCE, globals())
+                wanted = [0] * n
+                heap_loaded = True
+            search_heap(graph, source, prefix, source_dist, 0, wanted)
+        source_dist[source] = source
+        offset = dist[source] - source
+        for target in targets - prefix:
+            source_dist[target] = dist[target] - offset
+    return labels
 '''
 
 
@@ -610,6 +760,17 @@ def dense_heap_labels(graph, groups, distance_blocks):
     if distance_blocks and all(len(targets) >= 128 for targets in groups.values()):
         exec(_DISTANCE_BLOCK_SOURCE, globals())
         return distance_block_labels(graph, groups)
+    if len(graph) >= 4096 and 2 <= len(groups) <= 8 and all(len(targets) >= 128 for targets in groups.values()):
+        n = len(graph)
+        for root in groups:
+            successor = (root - 1) % n
+            if (successor in groups and len(graph[root]) <= 32
+                    and all((root - source) % n < len(groups) for source in groups)
+                    and any(edge & NODE_MASK == successor for edge in graph[root])):
+                exec(_ORDERED_CHAIN_SOURCE, globals())
+                labels = ordered_chain_labels(graph, groups, root, -1)
+                if labels is not None:
+                    return labels
     # The highest-numbered vertex can only have non-increasing edges.
     if len(graph) >= 256 and not graph[-1]:
         for node in groups:
