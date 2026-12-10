@@ -758,16 +758,16 @@ def dense_heap_labels(graph, groups, distance_blocks):
         labels = sparse_target_labels(graph, groups)
         if labels is not None:
             return labels
-    if distance_blocks and all(len(targets) >= 128 for targets in groups.values()):
+    if distance_blocks and min(map(len, groups.values()), default=128) >= 128:
         exec(_DISTANCE_BLOCK_SOURCE, globals())
         return distance_block_labels(graph, groups)
-    if len(graph) >= 4096 and 2 <= len(groups) <= 8 and all(len(targets) >= 128 for targets in groups.values()):
+    if len(graph) >= 4096 and 2 <= len(groups) <= 8 and min(map(len, groups.values()), default=128) >= 128:
         n = len(graph)
         for root in groups:
             successor = (root - 1) % n
             if (successor in groups and len(graph[root]) <= 32
-                    and all((root - source) % n < len(groups) for source in groups)
-                    and any(edge & NODE_MASK == successor for edge in graph[root])):
+                    and max([(root - source) % n for source in groups]) < len(groups)
+                    and successor in [edge & NODE_MASK for edge in graph[root]]):
                 exec(_ORDERED_CHAIN_SOURCE, globals())
                 labels = ordered_chain_labels(graph, groups, root, -1)
                 if labels is not None:
@@ -775,12 +775,12 @@ def dense_heap_labels(graph, groups, distance_blocks):
     # The highest-numbered vertex can only have non-increasing edges.
     if len(graph) >= 256 and not graph[-1]:
         for node in groups:
-            if any(edge & NODE_MASK <= node for edge in graph[node][:8]):
+            if min([edge & NODE_MASK for edge in graph[node][:8]], default=node + 1) <= node:
                 break
         else:
             if (len(groups) > 1
-                    and any(len(graph[source]) >= wide for source in groups)
-                    and all(len(targets) >= 128 for targets in groups.values())):
+                    and max(map(len, map(graph.__getitem__, groups))) >= wide
+                    and min(map(len, groups.values()), default=128) >= 128):
                 exec(_FORWARD_PREFIX_SOURCE, globals())
                 labels = forward_prefix_labels(graph, groups)
             else:
@@ -791,18 +791,18 @@ def dense_heap_labels(graph, groups, distance_blocks):
     exec(_HEAP_SOURCE, globals())
     labels = {}
     wanted = [0] * len(graph)
-    if 2 <= len(groups) <= 8 and all(len(targets) >= 128 for targets in groups.values()):
+    if 2 <= len(groups) <= 8 and min(map(len, groups.values()), default=128) >= 128:
         root = min(groups)
         if sources_are_nearby(graph, groups, root):
             exec(_SHARED_SOURCE, globals())
             return answer_shared(graph, groups, root, labels, wanted)
 
-    broad = len(graph) >= 4096 and len(groups) >= 3 and all(len(graph[source]) < 64 for source in groups)
+    broad = len(graph) >= 4096 and len(groups) >= 3 and max(map(len, map(graph.__getitem__, groups))) < 64
     for source, targets in groups.items():
         dist = labels[source] = [WINDOW] * len(graph)
         outgoing = graph[source]
         if (targets and len(groups) == 1 and len(outgoing) >= wide
-                and sum(not graph[edge & NODE_MASK] for edge in outgoing) * 2 >= len(outgoing)):
+                and [not graph[edge & NODE_MASK] for edge in outgoing].count(True) * 2 >= len(outgoing)):
             exec(_LEAF_HEAP_SOURCE, globals())
             search_leaf_heap(graph, source, targets, dist)
         elif (len(graph) >= 4096 and len(outgoing) < 64
@@ -975,6 +975,21 @@ def answer_small_agenda(graph, sources, destinations):
 '''
 
 
+_QUERY_REPLAY_SOURCE = '''
+def tokenize_repeated(raw, q):
+    lines = raw.rsplit(bytes((10,)), q + 1)
+    raw = lines.pop(0)
+    lines.pop()
+    unique = dict.fromkeys(lines)
+    return lines, unique, raw.split(), b" ".join(unique).split()
+
+
+def replay_queries(output, lines, unique):
+    rendered = dict(zip(unique, output))
+    return map(rendered.__getitem__, lines)
+'''
+
+
 def main():
     global NODE_BITS, NODE_MASK, WINDOW, heapify, heappop, heappush
     if len(sys.argv) > 1:
@@ -1007,18 +1022,13 @@ def main():
             or q >= 16384 and len(set(raw[-3084:].rsplit(b"\n", 257)[1:-1])) <= 64
             or q <= 24000 and distinct <= 62
             and len(set(raw[-12300:].rsplit(b"\n", 1025)[1:-1])) <= 700):
-        lines = raw.rsplit(b"\n", q + 1)
-        raw = lines.pop(0)
-        lines.pop()
-        unique = dict.fromkeys(lines)
+        exec(_QUERY_REPLAY_SOURCE, globals())
+        lines, unique, tokens, query_tokens = tokenize_repeated(raw, q)
 
     first_query = 3 * m
     if lines is None:
         tokens = raw.split(None, first_query)
         query_tokens = tokens.pop().split()
-    else:
-        tokens = raw.split()
-        query_tokens = b" ".join(unique).split()
     del raw
 
     sources = None
@@ -1072,8 +1082,7 @@ def main():
     else:
         output = map(str, answers)
         if lines is not None:
-            rendered = dict(zip(unique, output))
-            output = map(rendered.__getitem__, lines)
+            output = replay_queries(output, lines, unique)
         data = "\n".join(output).encode()
     write_output(output_path, data)
     posix._exit(0)
