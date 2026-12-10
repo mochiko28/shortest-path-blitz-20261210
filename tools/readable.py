@@ -65,7 +65,7 @@ def search_uniform(graph, source, pending, dist, offset, weight):
     old_label = offset + WINDOW
     if weight == 0:
         stack = [source]
-        while stack and pending:
+        while stack:
             node = stack.pop()
             pending.discard(node)
             if not pending:
@@ -75,6 +75,24 @@ def search_uniform(graph, source, pending, dist, offset, weight):
                     dist[target] = offset
                     stack.append(target)
     else:
+        if not offset and weight >= 1 << 30 and len(graph) >= 4096:
+            # A flat queue avoids allocating a list for each narrow BFS level.
+            discovered = [source]
+            checked = 0
+            check_at = 127
+            for index, node in enumerate(discovered):
+                next_distance = dist[node] + weight
+                for target in graph[node]:
+                    if dist[target] >= old_label:
+                        dist[target] = next_distance
+                        discovered.append(target)
+                if index == check_at:
+                    pending.difference_update(discovered[checked:])
+                    if not pending:
+                        return
+                    checked = len(discovered)
+                    check_at += 128
+            return
         level = [source]
         next_distance = offset + weight
         while level and pending:
@@ -109,7 +127,7 @@ def seed_row(outgoing, source):
     return best.values()
 
 
-def search_heap(graph, source, pending, dist, offset, wanted):
+def search_heap(graph, source, pending, dist, offset, wanted, shortcuts=True):
     mask = NODE_MASK
     first = offset + source
     dist[source] = first
@@ -145,6 +163,19 @@ def search_heap(graph, source, pending, dist, offset, wanted):
             candidate = distance + edge
             if candidate < dist[target]:
                 dist[target] = candidate
+                if shortcuts:
+                    onward = graph[target]
+                    if len(onward) <= 1 and wanted[target] != stamp:
+                        # No query requires settling this vertex. Propagate its sole
+                        # edge now and let the heap settle the next vertex in order.
+                        if not onward:
+                            continue
+                        following, = onward
+                        candidate += following - target
+                        target = following & mask
+                        if candidate >= dist[target]:
+                            continue
+                        dist[target] = candidate
                 heappush(heap, candidate)
 
 
@@ -154,11 +185,28 @@ def search_leaf_heap(graph, source, pending, dist):
     pending.difference_update(leaves)
     dist[source] = source
     heap = []
-    for key in seed_row(graph[source], source):
-        target = key & NODE_MASK
-        dist[target] = key
-        if graph[target]:
-            heap.append(key)
+    mask = NODE_MASK
+    outgoing = graph[source]
+    if len(outgoing) >= len(graph) // 2:
+        unseen = WINDOW
+        for key in outgoing:
+            target = key & mask
+            if key < dist[target]:
+                dist[target] = key
+        for target, row in enumerate(graph):
+            if not row or target == source or dist[target] == unseen:
+                continue
+            # A return to the source cannot improve any label.
+            for edge in row:
+                if (edge & mask) != source:
+                    heap.append(dist[target])
+                    break
+    else:
+        for key in seed_row(outgoing, source):
+            target = key & mask
+            dist[target] = key
+            if graph[target]:
+                heap.append(key)
     heapify(heap)
 
     leaf_bound = None
@@ -232,22 +280,34 @@ def answer_shared(graph, groups, root, labels, wanted):
 
 _FORWARD_SOURCE = '''
 def forward_labels(graph, groups):
+    mask = NODE_MASK
+    unseen = WINDOW
     # Increasing edges let us settle labels in vertex order.
     for source in range(len(graph) - 1, -1, -1):
         for edge in graph[source]:
-            if (edge & NODE_MASK) <= source:
+            if (edge & mask) <= source:
                 return None
 
     labels = {}
     for source, targets in groups.items():
-        dist = labels[source] = [WINDOW] * len(graph)
+        dist = labels[source] = [unseen] * len(graph)
         dist[source] = source
-        for node in range(source, max(targets, default=source)):
+        stop = max(targets, default=source)
+        if stop <= source or not graph[source]:
+            continue
+        first = stop
+        for edge in graph[source]:
+            target = edge & mask
+            if edge < dist[target]:
+                dist[target] = edge
+                if target < first:
+                    first = target
+        for node in range(first, stop):
             key = dist[node]
-            if key != WINDOW:
-                distance = key ^ node
+            if key != unseen:
+                distance = key - node
                 for edge in graph[node]:
-                    target = edge & NODE_MASK
+                    target = edge & mask
                     candidate = distance + edge
                     if candidate < dist[target]:
                         dist[target] = candidate
@@ -276,6 +336,7 @@ def _light_weight_labels(graph, groups):
         # Larger jumps enter through the heap when their distance is due.
         while remaining:
             current, soon, later = buckets
+            enqueue = (current.append, soon.append, later.append)
             while heavy and heavy[0] >> bits <= distance:
                 current.append(heappop(heavy) & mask)
             for node in current:
@@ -292,7 +353,7 @@ def _light_weight_labels(graph, groups):
                     if candidate < dist[target]:
                         dist[target] = candidate
                         if weight <= 2:
-                            buckets[weight].append(target)
+                            enqueue[weight](target)
                         else:
                             heappush(heavy, (candidate << bits) | target)
             current.clear()
@@ -435,15 +496,18 @@ def distance_block_labels(graph, groups):
 _BROAD_SOURCE = '''
 def search_broad(graph, source, dist):
     mask = NODE_MASK
+    rows = graph.copy()
     dist[source] = source
     heap = [source]
     while heap:
         key = heappop(heap)
         node = key & mask
-        if key != dist[node]:
+        outgoing = rows[node]
+        if not outgoing:
             continue
+        rows[node] = None
         distance = key - node
-        for edge in graph[node]:
+        for edge in outgoing:
             target = edge & mask
             candidate = distance + edge
             if candidate < dist[target]:
@@ -515,7 +579,7 @@ def dense_heap_labels(graph, groups, distance_blocks):
                 exec(_BROAD_SOURCE, globals())
             search_broad(graph, source, dist)
         else:
-            search_heap(graph, source, targets, dist, 0, wanted)
+            search_heap(graph, source, targets, dist, 0, wanted, not distance_blocks)
     return labels
 '''
 
