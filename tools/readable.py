@@ -442,9 +442,9 @@ def _light_weight_labels(graph, groups):
         remaining = len(targets)
         if not remaining:
             continue
-        wanted = bytearray(len(graph))
+        wanted = [False] * len(graph)
         for target in targets:
-            wanted[target] = 1
+            wanted[target] = True
         buckets = ([source], [], [])
         heavy = []
         distance = 0
@@ -496,7 +496,9 @@ def _light_weight_labels(graph, groups):
                     for edge in graph[node]:
                         target = edge & mask
                         candidate = distance + (edge >> bits)
-                        if candidate == root_dist[target] == dist[target]:
+                        # A root relaxation cannot beat the certified root
+                        # label, so it cannot revisit an already lowered one.
+                        if candidate == dist[target]:
                             dist[target] = candidate - 1
                             reachable.append(target)
     return labels
@@ -634,12 +636,16 @@ def distance_block_labels(graph, groups):
 
 _BROAD_SOURCE = '''
 def search_broad(graph, source, dist):
-    unseen = WINDOW
     mask = NODE_MASK
+    pop = heappop
+    push = heappush
     dist[source] = source
     heap = [source]
+    # Bound speculative forwarding across the whole search. Once the budget
+    # is spent, later improvements go through the heap in distance order.
+    remaining = len(graph)
     while heap:
-        key = heappop(heap)
+        key = pop(heap)
         node = key & mask
         if key is not dist[node]:
             continue
@@ -648,17 +654,12 @@ def search_broad(graph, source, dist):
         for edge in outgoing:
             target = edge & mask
             candidate = distance + edge
-            # Forward first discoveries through a bounded singleton corridor.
-            # Queue later improvements so they can become stale before forwarding.
-            remaining = 32
-            while candidate < (previous := dist[target]):
+            while candidate < dist[target]:
                 dist[target] = candidate
                 row = graph[target]
-                degree = len(row)
-                if not degree:
-                    break
-                if degree != 1 or not remaining or previous is not unseen:
-                    heappush(heap, candidate)
+                if len(row) != 1 or not remaining:
+                    if row:
+                        push(heap, candidate)
                     break
                 remaining -= 1
                 following, = row
