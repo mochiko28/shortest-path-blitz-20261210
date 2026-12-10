@@ -185,25 +185,6 @@ def search_leaf_heap(graph, source, pending, dist):
 '''
 
 
-def sources_are_nearby(graph, groups, root):
-    remaining = set(groups)
-    remaining.remove(root)
-    seen = {root}
-    queue = [root]
-    budget = 32
-    for node in queue:
-        for edge in graph[node]:
-            if not budget:
-                return False
-            budget -= 1
-            target = edge & NODE_MASK
-            if target not in seen:
-                seen.add(target)
-                remaining.discard(target)
-                if not remaining:
-                    return True
-                queue.append(target)
-    return False
 
 
 _SHARED_SOURCE = '''
@@ -471,6 +452,28 @@ def search_broad(graph, source, dist):
 '''
 
 
+_DENSE_SOURCE = '''
+def sources_are_nearby(graph, groups, root):
+    remaining = set(groups)
+    remaining.remove(root)
+    seen = {root}
+    queue = [root]
+    budget = 32
+    for node in queue:
+        for edge in graph[node]:
+            if not budget:
+                return False
+            budget -= 1
+            target = edge & NODE_MASK
+            if target not in seen:
+                seen.add(target)
+                remaining.discard(target)
+                if not remaining:
+                    return True
+                queue.append(target)
+    return False
+
+
 def dense_heap_labels(graph, groups, distance_blocks):
     wide = max(64, len(graph) // 4)
     if (len(graph) >= 1024 and 2 <= len(groups) <= 8
@@ -514,7 +517,7 @@ def dense_heap_labels(graph, groups, distance_blocks):
         else:
             search_heap(graph, source, targets, dist, 0, wanted)
     return labels
-
+'''
 
 def answer_queries(graph, sources, destinations, distinct_sources, weight, route):
     shift = NODE_BITS if weight is None else 0
@@ -536,6 +539,7 @@ def answer_queries(graph, sources, destinations, distinct_sources, weight, route
             labels = light_weight_labels(graph, groups)
             shift = 0
         else:
+            exec(_DENSE_SOURCE, globals())
             labels = dense_heap_labels(graph, groups, route == 2)
         if len(labels) == 1:
             dist = next(iter(labels.values()))

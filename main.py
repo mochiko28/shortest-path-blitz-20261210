@@ -1,15 +1,15 @@
 import posix
 import sys
 
-def bs(n, S, af, aC):
+def bt(n, S, af, aC):
     d = [[] for _ in range(n)]
     if af:
         for a, b in zip(S, S):
             d[a].append(b)
     elif aC:
-        bA = 1 << J
+        bB = 1 << J
         for a, b, h in zip(S, S, S):
-            d[a].append(h * bA + b)
+            d[a].append(h * bB + b)
     else:
         for a, b, h in zip(S, S, S):
             d[a].append((h << J) | b)
@@ -42,7 +42,7 @@ def aB(d):
     return N
 
 
-def bn(N, v, E):
+def bo(N, v, E):
     L = []
     for a, b in zip(v, E):
         e = N[a]
@@ -56,7 +56,7 @@ def bn(N, v, E):
 '''
 
 
-bl = '''
+bm = '''
 def aV(d, a, x, c, H, h):
     c[a] = H
     if not x or not d[a]:
@@ -91,7 +91,7 @@ def aV(d, a, x, c, H, h):
             aO += h
 
 
-def bI(d, k, h):
+def bJ(d, k, h):
     g = {}
     for a, o in k.items():
         c = g[a] = [u] * len(d)
@@ -148,8 +148,8 @@ def at(d, a, x, c, H, K):
                 heappush(f, r)
 
 
-bg = '''
-def bC(d, a, x, c):
+bh = '''
+def bD(d, a, x, c):
     aD = {b for b in x if not d[b]}
     x.difference_update(aD)
     c[a] = a
@@ -185,29 +185,10 @@ def bC(d, a, x, c):
 '''
 
 
-def bG(d, k, z):
-    I = set(k)
-    I.remove(z)
-    aX = {z}
-    U = [z]
-    aq = 32
-    for j in U:
-        for e in d[j]:
-            if not aq:
-                return False
-            aq -= 1
-            b = e & w
-            if b not in aX:
-                aX.add(b)
-                I.discard(b)
-                if not I:
-                    return True
-                U.append(b)
-    return False
 
 
-bj = '''
-def bD(d, z, bF):
+bk = '''
+def bE(d, z, bG):
     c = [u] * len(d)
     ah = [0] * len(d)
     c[z] = z
@@ -218,7 +199,7 @@ def bD(d, z, bF):
         if p != c[j]:
             continue
         l = p ^ j
-        G = ah[j] | bF.get(j, 0)
+        G = ah[j] | bG.get(j, 0)
         ah[j] = G
         for e in d[j]:
             b = e & w
@@ -230,9 +211,9 @@ def bD(d, z, bF):
     return c, ah
 
 
-def bq(d, k, z, g, K):
+def br(d, k, z, g, K):
     W = {a: 1 << i for i, a in enumerate(k) if a != z}
-    aH, ah = bD(d, z, W)
+    aH, ah = bE(d, z, W)
     g[z] = aH
     del k[z]
     for a, o in k.items():
@@ -249,8 +230,8 @@ def bq(d, k, z, g, K):
 '''
 
 
-bf = '''
-def bw(d, k):
+bg = '''
+def bx(d, k):
     # Increasing edges let us settle labels in vertex order.
     for a in range(len(d) - 1, -1, -1):
         for e in d[a]:
@@ -274,8 +255,8 @@ def bw(d, k):
 '''
 
 
-bh = '''
-def bm(d, k):
+bi = '''
+def bn(d, k):
     g = {}
     W = J
     G = w
@@ -327,13 +308,13 @@ def bm(d, k):
 
 
 def aE(d, k):
-    exec(bh, globals())
-    return bm(d, k)
+    exec(bi, globals())
+    return bn(d, k)
 
 
-bk = '''
-def br(d, ar, a, b):
-    bx = (d, ar)
+bl = '''
+def bs(d, ar, a, b):
+    by = (d, ar)
     av = ([u] * len(d), [u] * len(d))
     av[0][a] = a
     av[1][b] = b
@@ -348,7 +329,7 @@ def br(d, ar, a, b):
         au = len(ad[0]) > len(ad[1])
         f = ad[au]
         c = av[au]
-        bz = av[not au]
+        bA = av[not au]
         p = heappop(f)
         j = p & w
         if p != c[j]:
@@ -357,13 +338,13 @@ def br(d, ar, a, b):
         if not aq:
             return None
         l = p - j
-        for e in bx[au][j]:
+        for e in by[au][j]:
             T = e & w
             r = l + e
             if r < c[T]:
                 c[T] = r
                 heappush(f, r)
-                aS = bz[T]
+                aS = bA[T]
                 if aS != u:
                     aM = r + aS - 2 * T
                     if aM < M:
@@ -371,12 +352,12 @@ def br(d, ar, a, b):
     return M
 
 
-def bH(d, k):
+def bI(d, k):
     # Nearby targets often settle before building a reverse graph would pay off.
     aQ = 0
     for a, o in k.items():
-        by = {e & w for e in d[a]}
-        aQ += len(o - by)
+        bz = {e & w for e in d[a]}
+        aQ += len(o - bz)
     if aQ < 8:
         return None
 
@@ -392,7 +373,7 @@ def bH(d, k):
         c = g[a] = [u] * len(d)
         c[a] = a
         for b in o:
-            D = br(d, ar, a, b)
+            D = bs(d, ar, a, b)
             if D is None:
                 c = g[a] = [u] * len(d)
                 at(d, a, o, c, 0, K)
@@ -403,8 +384,8 @@ def bH(d, k):
 '''
 
 
-be = '''
-def bu(d, k):
+bf = '''
+def bv(d, k):
     g = {}
     # Drain every improvement in a 256-distance block before advancing.
     Z = J + 8
@@ -471,42 +452,64 @@ def aU(d, a, c):
 '''
 
 
-def bt(d, k, bv):
-    bJ = max(64, len(d) // 4)
+be = '''
+def bH(d, k, z):
+    I = set(k)
+    I.remove(z)
+    aX = {z}
+    U = [z]
+    aq = 32
+    for j in U:
+        for e in d[j]:
+            if not aq:
+                return False
+            aq -= 1
+            b = e & w
+            if b not in aX:
+                aX.add(b)
+                I.discard(b)
+                if not I:
+                    return True
+                U.append(b)
+    return False
+
+
+def bu(d, k, bw):
+    bK = max(64, len(d) // 4)
     if (len(d) >= 1024 and 2 <= len(k) <= 8
             and 8 <= sum(map(len, k.values())) <= 64):
-        exec(bk, globals())
-        g = bH(d, k)
+        exec(bl, globals())
+        g = bI(d, k)
         if g is not None:
             return g
-    if bv and all(len(o) >= 128 for o in k.values()):
-        exec(be, globals())
-        return bu(d, k)
+    if bw and all(len(o) >= 128 for o in k.values()):
+        exec(bf, globals())
+        return bv(d, k)
     # The highest-numbered vertex can only have non-increasing edges.
     if len(d) >= 256 and not d[-1]:
         for j in k:
             if any(e & w <= j for e in d[j][:8]):
                 break
         else:
-            exec(bf, globals())
-            g = bw(d, k)
+            exec(bg, globals())
+            g = bx(d, k)
             if g is not None:
                 return g
     g = {}
     K = [0] * len(d)
     if 2 <= len(k) <= 8 and all(len(o) >= 128 for o in k.values()):
         z = min(k)
-        if bG(d, k, z):
-            exec(bj, globals())
-            return bq(d, k, z, g, K)
+        if bH(d, k, z):
+            exec(bk, globals())
+            return br(d, k, z, g, K)
 
     for a, o in k.items():
         c = g[a] = [u] * len(d)
         Q = d[a]
-        if (o and len(k) == 1 and len(Q) >= bJ
+        if (o and len(k) == 1 and len(Q) >= bK
                 and sum(not d[e & w] for e in Q) * 2 >= len(Q)):
-            exec(bg, globals())
-            bC(d, a, o, c)
+            exec(bh, globals())
+            bD(d, a, o, c)
         elif len(d) >= 4096 and len(Q) < 64 and 3 * len(o) >= len(d):
             if "aU" not in globals():
                 exec(bc, globals())
@@ -514,9 +517,9 @@ def bt(d, k, bv):
         else:
             at(d, a, o, c, 0, K)
     return g
+'''
 
-
-def bp(d, v, E, ab, h, ae):
+def bq(d, v, E, ab, h, ae):
     Z = J if h is None else 0
     if len(ab) <= 8:
         if len(ab) == 1:
@@ -531,12 +534,13 @@ def bp(d, v, E, ab, h, ae):
                     k[a].add(b)
 
         if h is not None:
-            g = bI(d, k, h)
+            g = bJ(d, k, h)
         elif ae == 1:
             g = aE(d, k)
             Z = 0
         else:
-            g = bt(d, k, ae == 2)
+            exec(be, globals())
+            g = bu(d, k, ae == 2)
         if len(g) == 1:
             c = next(iter(g.values()))
             return [-1 if (D := c[b]) == u else D >> Z
@@ -544,12 +548,12 @@ def bp(d, v, E, ab, h, ae):
         return [-1 if (D := g[a][b]) == u else D >> Z
                 for a, b in zip(v, E)]
 
-    exec(bi, globals())
-    return bo(d, v, E, h, Z)
+    exec(bj, globals())
+    return bp(d, v, E, h, Z)
 
 
-bi = '''
-def bo(d, v, E, h, Z):
+bj = '''
+def bp(d, v, E, h, Z):
     L = [-1] * len(v)
     k = {}
     for ax, (a, b) in enumerate(zip(v, E)):
@@ -578,14 +582,14 @@ def bo(d, v, E, h, Z):
 '''
 
 
-def bE(d, q, v, E, h, ae):
+def bF(d, q, v, E, h, ae):
     ab = set(v)
     if h is None and q >= 1024 and len(ab) * 4 >= len(d):
         exec(bd, globals())
         N = aB(d)
         if N is not None:
-            return bn(N, v, E)
-    return bp(d, v, E, ab, h, ae)
+            return bo(N, v, E)
+    return bq(d, v, E, ab, h, ae)
 
 
 def bb(R, aj):
@@ -656,7 +660,7 @@ def B():
         del ap
     # This sample selects a strategy. The heap also handles every larger weight.
     if h is not None:
-        exec(bl, globals())
+        exec(bm, globals())
     else:
         from _heapq import heapify, heappop, heappush
     am = (h is None and m >= 1024 and
@@ -670,19 +674,19 @@ def B():
     aC = len(aw) <= 9 and len(C[ac - 1]) <= 9
     if h is not None:
         del C[2:ac:3]
-    d = bs(n, map(int, C), h is not None, aC)
+    d = bt(n, map(int, C), h is not None, aC)
     if v is None:
         aA = list(map(int, an))
         v = aA[::2]
         E = aA[1::2]
-    L = bE(d, q, v, E, h, ae)
+    L = bF(d, q, v, E, h, ae)
     if Y is None and len(L) >= 8192:
         aj = (b"%d" + b"\n%d" * (len(L) - 1)) % tuple(L)
     else:
         O = map(str, L)
         if Y is not None:
-            bB = dict(zip(ba, O))
-            O = map(bB.__getitem__, Y)
+            bC = dict(zip(ba, O))
+            O = map(bC.__getitem__, Y)
         aj = "\n".join(O).encode()
     bb(aG, aj)
     posix._exit(0)
