@@ -118,6 +118,7 @@ def uniform_labels(graph, groups, weight):
 '''
 
 
+_HEAP_SOURCE = '''
 def seed_row(outgoing, source):
     best = {}
     for edge in outgoing:
@@ -177,6 +178,7 @@ def search_heap(graph, source, pending, dist, offset, wanted, shortcuts=True):
                             continue
                         dist[target] = candidate
                 heappush(heap, candidate)
+'''
 
 
 _LEAF_HEAP_SOURCE = '''
@@ -585,6 +587,8 @@ def dense_heap_labels(graph, groups, distance_blocks):
 
 def answer_queries(graph, sources, destinations, distinct_sources, weight, route):
     shift = NODE_BITS if weight is None else 0
+    if weight is None and (route != 1 or len(distinct_sources) > 8):
+        exec(_HEAP_SOURCE, globals())
     if len(distinct_sources) <= 8:
         if len(distinct_sources) == 1:
             source = next(iter(distinct_sources))
