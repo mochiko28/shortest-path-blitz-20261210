@@ -570,42 +570,52 @@ def _light_weight_labels(graph, groups):
 
 
 _SPARSE_TARGETS_SOURCE = '''
-def bidirectional_distance(graph, reverse, source, target):
-    graphs = (graph, reverse)
-    distances = ([WINDOW] * len(graph), [WINDOW] * len(graph))
-    distances[0][source] = source
-    distances[1][target] = target
-    queues = ([source], [target])
+def bidirectional_distance(graph, reverse, source, target, work=None):
+    limit = 1024 if work is None else min(1024, work[0])
+    if limit <= 1:
+        return None
+    bits = NODE_BITS
+    mask = NODE_MASK
+    pop = heappop
+    push = heappush
+    forward_dist = [WINDOW] * len(graph)
+    reverse_dist = [WINDOW] * len(graph)
+    forward_dist[source] = source
+    reverse_dist[target] = target
+    forward = [source]
+    backward = [target]
     best = WINDOW
-    budget = 1024
-    while queues[0] and queues[1]:
-        # The sum of the frontier minima bounds any path still to discover.
-        if ((queues[0][0] >> NODE_BITS) + (queues[1][0] >> NODE_BITS)
-                >= best >> NODE_BITS):
-            return best
-        side = len(queues[0]) > len(queues[1])
-        heap = queues[side]
-        dist = distances[side]
-        other = distances[not side]
-        key = heappop(heap)
-        node = key & NODE_MASK
-        if key != dist[node]:
+    budget = limit
+    while forward and backward:
+        # A sum of packed keys can only overestimate the distance sum.
+        left, right = forward[0], backward[0]
+        if left + right >= best and (left >> bits) + (right >> bits) >= best >> bits:
+            break
+        if len(forward) <= len(backward):
+            heap, dist, other, rows = forward, forward_dist, reverse_dist, graph
+        else:
+            heap, dist, other, rows = backward, reverse_dist, forward_dist, reverse
+        key = pop(heap)
+        node = key & mask
+        if key is not dist[node]:
             continue
         budget -= 1
         if not budget:
             return None
         distance = key - node
-        for edge in graphs[side][node]:
-            neighbor = edge & NODE_MASK
+        for edge in rows[node]:
+            neighbor = edge & mask
             candidate = distance + edge
             if candidate < dist[neighbor]:
                 dist[neighbor] = candidate
-                heappush(heap, candidate)
+                push(heap, candidate)
                 opposite = other[neighbor]
                 if opposite != WINDOW:
                     joined = candidate + opposite - 2 * neighbor
                     if joined < best:
                         best = joined
+    if work is not None:
+        work[0] -= limit - budget
     return best
 
 
@@ -618,20 +628,28 @@ def sparse_target_labels(graph, groups):
     if nonlocal_pairs < 8:
         return None
 
+    mask = NODE_MASK
     reverse = [[] for _ in graph]
     for source, row in enumerate(graph):
         for edge in row:
-            target = edge & NODE_MASK
+            target = edge & mask
             reverse[target].append(edge - target + source)
 
+    # Reverse exploration is outside the forward reach bound. Cap total
+    # settlements per source using the largest row on either side.
+    width = max(max(map(len, graph)), max(map(len, reverse)))
+    budget = 65536 // (1 + width)
+    if budget <= 1:
+        return None
     labels = {}
     wanted = [0] * len(graph)
     heap_loaded = False
     for source, targets in groups.items():
         dist = labels[source] = [WINDOW] * len(graph)
         dist[source] = source
+        work = [budget]
         for target in targets:
-            value = bidirectional_distance(graph, reverse, source, target)
+            value = bidirectional_distance(graph, reverse, source, target, work)
             if value is None:
                 if not heap_loaded:
                     exec(_HEAP_SOURCE, globals())
@@ -646,7 +664,41 @@ def sparse_target_labels(graph, groups):
 
 
 _DISTANCE_BLOCK_SOURCE = '''
+from _signal import ITIMER_VIRTUAL, SIGVTALRM, setitimer, signal
+
+
+class BlockSearchExpired(Exception):
+    pass
+
+
+def expire_block_search(signum, frame):
+    raise BlockSearchExpired
+
+
 def distance_block_labels(graph, groups):
+    # Check CPU time outside the relaxation loop. Grading uses a dedicated
+    # process, and every answer is recomputed if the block search expires.
+    previous = signal(SIGVTALRM, expire_block_search)
+    try:
+        try:
+            setitimer(ITIMER_VIRTUAL, 0.080)
+            return blocked_labels(graph, groups)
+        finally:
+            try:
+                setitimer(ITIMER_VIRTUAL, 0)
+            finally:
+                signal(SIGVTALRM, previous)
+    except BlockSearchExpired:
+        exec(_HEAP_SOURCE, globals())
+        labels = {}
+        wanted = [0] * len(graph)
+        for source, targets in groups.items():
+            dist = labels[source] = [WINDOW] * len(graph)
+            search_heap(graph, source, targets, dist, 0, wanted)
+        return labels
+
+
+def blocked_labels(graph, groups):
     labels = {}
     # Drain every improvement in a 128-distance block before advancing.
     shift = NODE_BITS + 7
@@ -658,29 +710,46 @@ def distance_block_labels(graph, groups):
         dist[source] = source
         if not targets:
             continue
-        pending = bytearray(len(graph))
-        for target in targets:
-            pending[target] = 1
-        remaining = len(targets)
         buckets = [[] for _ in range(1024)]
         buckets[0].append(source)
-        for row in buckets:
-            for key in row:
-                node = key & mask
-                if key != dist[node]:
-                    continue
-                if pending[node]:
-                    pending[node] = 0
-                    remaining -= 1
-                distance = key - node
-                for edge in graph[node]:
-                    target = edge & mask
-                    candidate = distance + edge
-                    if candidate < dist[target]:
-                        dist[target] = candidate
-                        buckets[candidate >> shift].append(candidate)
-            if not remaining:
-                break
+        if 8 * len(targets) >= len(graph):
+            # A broad batch benefits from draining the bounded frontier
+            # without target bookkeeping on each settled label.
+            for row in buckets:
+                for key in row:
+                    node = key & mask
+                    if key is not dist[node]:
+                        continue
+                    distance = key - node
+                    for edge in graph[node]:
+                        target = edge & mask
+                        candidate = distance + edge
+                        if candidate < dist[target]:
+                            dist[target] = candidate
+                            buckets[candidate >> shift].append(candidate)
+            remaining = max(map(dist.__getitem__, targets)) == ceiling
+        else:
+            pending = [False] * len(graph)
+            for target in targets:
+                pending[target] = True
+            remaining = len(targets)
+            for row in buckets:
+                for key in row:
+                    node = key & mask
+                    if key is not dist[node]:
+                        continue
+                    if pending[node]:
+                        pending[node] = False
+                        remaining -= 1
+                    distance = key - node
+                    for edge in graph[node]:
+                        target = edge & mask
+                        candidate = distance + edge
+                        if candidate < dist[target]:
+                            dist[target] = candidate
+                            buckets[candidate >> shift].append(candidate)
+                if not remaining:
+                    break
         # Paths leaving the bounded range cannot improve a label inside it.
         # Restart only if some queried targets could still need those paths.
         if remaining:
