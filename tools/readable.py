@@ -487,12 +487,16 @@ def sparse_target_labels(graph, groups):
 
     labels = {}
     wanted = [0] * len(graph)
+    heap_loaded = False
     for source, targets in groups.items():
         dist = labels[source] = [WINDOW] * len(graph)
         dist[source] = source
         for target in targets:
             value = bidirectional_distance(graph, reverse, source, target)
             if value is None:
+                if not heap_loaded:
+                    exec(_HEAP_SOURCE, globals())
+                    heap_loaded = True
                 dist = labels[source] = [WINDOW] * len(graph)
                 search_heap(graph, source, targets, dist, 0, wanted)
                 break
@@ -509,6 +513,7 @@ def distance_block_labels(graph, groups):
     shift = NODE_BITS + 7
     mask = NODE_MASK
     ceiling = 1 << (NODE_BITS + 17)
+    heap_loaded = False
     for source, targets in groups.items():
         dist = labels[source] = [ceiling] * len(graph)
         dist[source] = source
@@ -540,6 +545,9 @@ def distance_block_labels(graph, groups):
         # Paths leaving the bounded range cannot improve a label inside it.
         # Restart only if some queried targets could still need those paths.
         if remaining:
+            if not heap_loaded:
+                exec(_HEAP_SOURCE, globals())
+                heap_loaded = True
             dist = labels[source] = [WINDOW] * len(graph)
             search_heap(graph, source, targets, dist, 0, [0] * len(graph))
     return labels
@@ -618,6 +626,7 @@ def dense_heap_labels(graph, groups, distance_blocks):
                 labels = forward_labels(graph, groups)
             if labels is not None:
                 return labels
+    exec(_HEAP_SOURCE, globals())
     labels = {}
     wanted = [0] * len(graph)
     if 2 <= len(groups) <= 8 and all(len(targets) >= 128 for targets in groups.values()):
@@ -724,7 +733,7 @@ def filter_component_queries(graph, groups):
 _QUERY_SOURCE = '''
 def answer_queries(graph, sources, destinations, distinct_sources, weight, route):
     shift = NODE_BITS if weight is None else 0
-    if weight is None and (route != 1 or len(distinct_sources) > 8):
+    if weight is None and len(distinct_sources) > 8:
         exec(_HEAP_SOURCE, globals())
     if len(distinct_sources) <= 8:
         if len(distinct_sources) == 1:
