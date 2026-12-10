@@ -223,7 +223,37 @@ def shared_labels(graph, root, source_bits):
     return dist, ancestors
 
 
+def forward_labels(graph, groups):
+    # Increasing edges let us settle labels in vertex order.
+    for source in range(len(graph) - 1, -1, -1):
+        for edge in graph[source]:
+            if (edge & NODE_MASK) <= source:
+                return None
+
+    labels = {}
+    for source, targets in groups.items():
+        dist = labels[source] = [WINDOW] * len(graph)
+        dist[source] = source
+        for node in range(source, max(targets, default=source)):
+            key = dist[node]
+            if key != WINDOW:
+                distance = key ^ node
+                for edge in graph[node]:
+                    target = edge & NODE_MASK
+                    candidate = distance + edge
+                    if candidate < dist[target]:
+                        dist[target] = candidate
+    return labels
+
+
 def dense_heap_labels(graph, groups):
+    wide = max(64, len(graph) // 4)
+    for source in groups:
+        if len(graph[source]) >= wide:
+            labels = forward_labels(graph, groups)
+            if labels is not None:
+                return labels
+            break
     labels = {}
     wanted = [0] * len(graph)
     if 2 <= len(groups) <= 8 and all(len(targets) >= 128 for targets in groups.values()):
@@ -248,7 +278,7 @@ def dense_heap_labels(graph, groups):
     for source, targets in groups.items():
         dist = labels[source] = [WINDOW] * len(graph)
         outgoing = graph[source]
-        if (targets and len(groups) == 1 and len(outgoing) >= max(64, len(graph) // 4)
+        if (targets and len(groups) == 1 and len(outgoing) >= wide
                 and sum(not graph[edge & NODE_MASK] for edge in outgoing) * 2 >= len(outgoing)):
             search_leaf_heap(graph, source, targets, dist)
         else:
@@ -363,12 +393,12 @@ def main():
         lines = raw.rsplit(b"\n", q + 1)
         raw = lines.pop(0)
         lines.pop()
-        unique_lines = dict.fromkeys(lines)
+        unique = dict.fromkeys(lines)
 
     tokens = raw.split()
-    del raw
     if lines is not None:
-        tokens.extend(b" ".join(unique_lines).split())
+        tokens.extend(b" ".join(unique).split())
+    del raw
     first_query = 3 * m
     source = tokens[first_query]
     if (source == tokens[first_query + 1]
@@ -379,10 +409,10 @@ def main():
     from _heapq import heapify, heappop, heappush
 
     sources = None
-    if lines is None and q >= 8192 and source == tokens[-2]:
-        if tokens[first_query::2].count(source) == q:
-            sources = [int(source)] * q
-            destinations = list(map(int, tokens[first_query + 1::2]))
+    if (q >= 8192 and lines is None and source == tokens[-2]
+            and tokens[first_query::2].count(source) == q):
+        sources = [int(source)] * q
+        destinations = list(map(int, tokens[first_query + 1::2]))
 
     # Byte equality certifies a uniform weight. Other spellings can use the heap.
     weights = tokens[2:first_query:3]
@@ -397,10 +427,9 @@ def main():
     answers = solve_graph(graph, q, sources, destinations, weight)
     output = map(str, answers)
     if lines is not None:
-        answers_by_line = dict(zip(unique_lines, output))
-        output = map(answers_by_line.__getitem__, lines)
-    data = "\n".join(output).encode()
-    write_output(output_path, data)
+        rendered = dict(zip(unique, output))
+        output = map(rendered.__getitem__, lines)
+    write_output(output_path, "\n".join(output).encode())
     posix._exit(0)
 
 
