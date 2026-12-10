@@ -1,8 +1,10 @@
 import gc
 import posix
 import sys
-from _heapq import heapify, heappop, heappush
 from itertools import islice
+
+if __name__ != "__main__":
+    from _heapq import heapify, heappop, heappush
 
 
 NODE_BITS = 15
@@ -317,10 +319,9 @@ def answer_queries(graph, sources, destinations, distinct_sources, weight):
     return answers
 
 
-def solve_graph(n, m, q, values, sources, destinations, weight):
-    graph = build_graph(n, m, values, weight is not None)
+def solve_graph(graph, q, sources, destinations, weight):
     distinct_sources = set(sources)
-    if weight is None and q >= 1024 and len(distinct_sources) * 4 >= n:
+    if weight is None and q >= 1024 and len(distinct_sources) * 4 >= len(graph):
         exits = closed_exits(graph)
         if exits is not None:
             return answer_closed_exits(exits, sources, destinations)
@@ -338,6 +339,8 @@ def write_output(path, data):
 
 
 def main():
+    global heapify, heappop, heappush
+
     if len(sys.argv) > 1:
         input_path, output_path = sys.argv[1:]
     else:
@@ -346,27 +349,57 @@ def main():
         output_path = "/output/" + name[:-3] + ".out"
 
     with open(input_path, "rb") as input_file:
-        tokens = input_file.read().split()
-    values = map(int, tokens)
-    n, m, q = next(values), next(values), next(values)
+        n, m, q = map(int, input_file.readline().split())
+        raw = input_file.read()
     if not m:
+        values = iter(raw.split())
         data = b"".join(b"0\n" if s == t else b"-1\n" for s, t in zip(values, values))
         write_output(output_path, data)
         posix._exit(0)
 
-    first_query = 3 + 3 * m
-    sources = list(map(int, tokens[first_query::2]))
-    destinations = list(map(int, tokens[first_query + 1::2]))
-    if sources == destinations:
+    lines = None
+    # A query line is at most 12 bytes, including its LF.
+    if q >= 8192 and len(set(raw[-780:].rsplit(b"\n", 65)[1:-1])) <= 32:
+        lines = raw.rsplit(b"\n", q + 1)
+        raw = lines.pop(0)
+        lines.pop()
+        unique_lines = dict.fromkeys(lines)
+
+    tokens = raw.split()
+    del raw
+    if lines is not None:
+        tokens.extend(b" ".join(unique_lines).split())
+    first_query = 3 * m
+    source = tokens[first_query]
+    if (source == tokens[first_query + 1]
+            and tokens[first_query::2] == tokens[first_query + 1::2]):
         write_output(output_path, b"0\n" * q)
         posix._exit(0)
 
+    from _heapq import heapify, heappop, heappush
+
+    sources = None
+    if lines is None and q >= 8192 and source == tokens[-2]:
+        if tokens[first_query::2].count(source) == q:
+            sources = [int(source)] * q
+            destinations = list(map(int, tokens[first_query + 1::2]))
+
     # Byte equality certifies a uniform weight. Other spellings can use the heap.
-    weights = tokens[5:first_query:3]
+    weights = tokens[2:first_query:3]
     weight = int(weights[0]) if weights.count(weights[0]) == m else None
+    values = map(int, tokens)
     del weights, tokens
-    answers = solve_graph(n, m, q, values, sources, destinations, weight)
-    data = ("\n".join(map(str, answers)) + "\n").encode()
+    graph = build_graph(n, m, values, weight is not None)
+    if sources is None:
+        queries = list(values)
+        sources = queries[::2]
+        destinations = queries[1::2]
+    answers = solve_graph(graph, q, sources, destinations, weight)
+    output = map(str, answers)
+    if lines is not None:
+        answers_by_line = dict(zip(unique_lines, output))
+        output = map(answers_by_line.__getitem__, lines)
+    data = "\n".join(output).encode()
     write_output(output_path, data)
     posix._exit(0)
 
