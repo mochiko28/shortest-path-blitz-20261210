@@ -3,6 +3,7 @@
 This is deliberately restricted to the colocated solver. It renames bindings
 consistently across its literal exec payloads and leaves attributes and imports
 alone. The one string used for a global lookup is adjusted explicitly.
+Generated layout is compacted without changing multiline literals.
 """
 import ast
 import builtins
@@ -11,6 +12,36 @@ from itertools import chain, product
 import keyword
 from string import ascii_letters
 import tokenize
+
+
+def compact_layout(text):
+    # Interior lines of a multiline token are part of its value.
+    literal_lines = set()
+    standard_indent = True
+    depth = 0
+    for token in tokenize.generate_tokens(StringIO(text).readline):
+        if token.type == tokenize.INDENT:
+            depth += 1
+            standard_indent &= token.string == " " * (4 * depth)
+        elif token.type == tokenize.DEDENT:
+            depth -= 1
+        first, last = token.start[0], token.end[0]
+        if first < last:
+            literal_lines.update(range(first + 1, last + 1))
+
+    lines = []
+    for number, line in enumerate(text.splitlines(keepends=True), 1):
+        if number in literal_lines:
+            lines.append(line)
+            continue
+        body = line.lstrip(" ")
+        if not body.strip() or body.startswith("#"):
+            continue
+        if standard_indent:
+            levels, remainder = divmod(len(line) - len(body), 4)
+            line = " " * (2 * levels + remainder) + body
+        lines.append(line)
+    return "".join(lines)
 
 
 def change(text, names, payloads=None):
@@ -29,7 +60,8 @@ def change(text, names, payloads=None):
         if payloads and tok.type == tokenize.STRING and tok.string.startswith("'''"):
             string = ast.literal_eval(tok.string)
             if string in payloads:
-                edits.append((tok.start, tok.end, "'''" + change(string, names) + "'''"))
+                payload = compact_layout(change(string, names))
+                edits.append((tok.start, tok.end, "'''\n" + payload + "'''"))
         previous = tok.string
     for (first_line, first_column), (last_line, last_column), value in reversed(edits):
         lines[first_line - 1:last_line] = [
@@ -74,4 +106,4 @@ def shorten(source, rename_globals=True):
     aliases = (name for name in chain(alphabet, pairs) if name not in reserved)
     by_frequency = sorted(candidates, key=lambda name: (-source.count(name), name))
     names = {name: next(aliases) for name in by_frequency if len(name) > 2}
-    return change(source, names, set(payloads))
+    return compact_layout(change(source, names, set(payloads)))
