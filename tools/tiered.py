@@ -150,6 +150,10 @@ def build(source):
                   r'\1\2\3\n', many)
     payloads['cw'] = fit_payload(many.lstrip('\n'), 755)
     payloads['co'] = fit_payload(payloads['co'], 667)
+    # The readable solver lives in tools/, but the runtime loader lives at
+    # the entry root. Keep the component range offsets recorded by C35.
+    component_loader = payloads['scS'].replace('__file__.rsplit("/", 2)', '__file__.rsplit("/", 1)')
+    payloads['scS'] = fit_payload(component_loader, 291)
     # Keep the reserved sizes of the broad and weighted-tail payloads.
     payloads['cl'] = fit_payload(payloads['cl'], 447)
     payloads['cu'] = fit_payload(payloads['cu'], 938)

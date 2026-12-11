@@ -763,22 +763,143 @@ def cG(d, k):
               s.append(a)
   return h
 
-def sc(d, c):
-  r = A
-  a = [-1] * len(d)
-  for x in range(len(d)):
-    if a[x] >= 0:
-      continue
-    a[x] = x
-    f = [x]
-    for g in f:
-      for G in (d[g], c[g]):
-        for e in G:
-          b = e & r
-          if a[b] < 0:
-            a[b] = x
-            f.append(b)
-  return a
+def sc(d,a):
+ with open(__file__.rsplit("/",1)[0]+"/components.py","rb")as source_file:
+  exec(source_file.read(),globals())
+ return component_labels(d,a,A)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 def cN(d, q, b, a, u, t, s, base):
   m = min(1024, u[0])

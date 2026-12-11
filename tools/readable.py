@@ -574,22 +574,9 @@ def _light_weight_labels(graph, groups):
 
 _SPARSE_COMPONENT_SOURCE = '''
 def sparse_components(graph, reverse):
-    # A forward search cannot reach a different weak component.
-    mask = NODE_MASK
-    component = [-1] * len(graph)
-    for root in range(len(graph)):
-        if component[root] >= 0:
-            continue
-        component[root] = root
-        queue = [root]
-        for node in queue:
-            for row in (graph[node], reverse[node]):
-                for edge in row:
-                    neighbor = edge & mask
-                    if component[neighbor] < 0:
-                        component[neighbor] = root
-                        queue.append(neighbor)
-    return component
+    with open(__file__.rsplit("/", 2)[0] + "/components.py", "rb") as source_file:
+        exec(source_file.read(), globals())
+    return component_labels(graph, reverse, NODE_MASK)
 '''
 
 
