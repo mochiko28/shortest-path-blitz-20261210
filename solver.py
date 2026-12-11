@@ -683,7 +683,7 @@ def cS(d, k):
   try:
     try:
       aR = True
-      setitimer(ITIMER_VIRTUAL, 0.080)
+      setitimer(ITIMER_VIRTUAL, 0.100)
       return bN(d, k)
     finally:
       aR = False

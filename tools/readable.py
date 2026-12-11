@@ -693,7 +693,8 @@ def distance_block_labels(graph, groups):
     try:
         try:
             block_timer_active = True
-            setitimer(ITIMER_VIRTUAL, 0.080)
+            # Allow for slower CPUs and coarse CPU accounting.
+            setitimer(ITIMER_VIRTUAL, 0.100)
             return blocked_labels(graph, groups)
         finally:
             block_timer_active = False
