@@ -1,247 +1,97 @@
 _base = 2462
 def _load(a,b):exec(_parts[_base+a:_base+b],globals())
-def dd(a,Y,q,f):
- u=None
- if Y is None and q>=8192:
-  J=a[:64:2]
-  B=J[0]
-  c=len(set(J))
-  if c<=4 and(not f or c==1):
-   b=a[::2]
-   if c==1 and B==b[-1]and b.count(B)==q:
-    u=[int(B)]*q
-   elif not f:
-    g={d:int(d)for d in set(J)}
-    try:
-     u=list(map(g.__getitem__,b))
-    except KeyError:
-     pass
-   if u is not None:
-    O=list(map(int,a[1::2]))
-   del b
- if u is None:
-  e=list(map(int,a))
-  u=e[::2]
-  O=e[1::2]
- return u,O
-def cK(d,u,O,b,l,a):
- if len(b)<=8:
-  if l is None:
-   _load(17796,18638)
-  else:
-   _load(18638,19082)
-  return cI(d,u,O,b,l,a)
- if(l is None and len(b)>=64
-   and len(b)*24>=len(d)and 6*len(u)>=len(d)):
-  count=len(u)
-  J=range(0,count,count//16)
-  if sum(not d[u[i]]or not d[O[i]]for i in J)*4>=len(J):
-   exec(ro(__file__.rsplit("/",1)[0]+"/sinks.py","rb").read(),globals())
-   return dv(d,u,O)
- c=X if l is None else 0
- _load(16374,17129)
- return cJ(d,u,O,l,c)
-def dj(d,q,u,O,l,b):
- a=set(u)
- if l is None and q>=1024 and len(a)*4>=len(d):
-  _load( 1426, 1984)
-  c=bu(d)
-  if c is not None:
-   return cH(c,u,O)
- return cK(d,u,O,a,l,b)
-def bL(b,a):
- with open(b,"wb")as Z:
-  Z.write(a)
+def dd(a, Y, q, f):
+  u = None
+  if Y is None and q >= 8192:
+    J = a[:64:2]
+    B = J[0]
+    c = len(set(J))
+    if c <= 4 and (not f or c == 1):
+      b = a[::2]
+      if c == 1 and B == b[-1] and b.count(B) == q:
+        u = [int(B)] * q
+      elif not f:
+        g = {d: int(d) for d in set(J)}
+        try:
+          u = list(map(g.__getitem__, b))
+        except KeyError:
+          pass
+      if u is not None:
+        O = list(map(int, a[1::2]))
+      del b
+  if u is None:
+    e = list(map(int, a))
+    u = e[::2]
+    O = e[1::2]
+  return u, O
+def cK(d, u, O, b, l, a):
+  if len(b) <= 8:
+    if l is None:
+      _load(17796,18638)
+    else:
+      _load(18638,19082)
+    return cI(d, u, O, b, l, a)
+  c = X if l is None else 0
+  _load(16374,17129)
+  return cJ(d, u, O, l, c)
+def dj(d, q, u, O, l, b):
+  a = set(u)
+  if l is None and q >= 1024 and len(a) * 4 >= len(d):
+    _load( 1426, 1984)
+    c = bu(d)
+    if c is not None:
+      return cH(c, u, O)
+  return cK(d, u, O, a, l, b)
+def bL(b, a):
+  with open(b, "wb") as Z:
+    Z.write(a)
 def D():
- global X,A,y,heapify,heappop,heappush
- n,m,q,F,j=globals().pop("_job")
- X=(n-1).bit_length()
- A=(1<<X)-1
- y=10**18<<X
- Y=None
- if q>=8192 and F.endswith(b"\n")and(
-   (a:=len(set(F[-780:].rsplit(b"\n",65)[1:-1])))<=32
-   or q>=16384 and len(set(F[-3084:].rsplit(b"\n",257)[1:-1]))<=64
-   or q<=24000 and a<=62
-   and len(set(F[-12300:].rsplit(b"\n",1025)[1:-1]))<=700):
-  _load(19082,19290)
-  Y,i,F,b=dp(F,q)
- if Y is None:
-  b=None
- if(m>=16384 and(e:=F[:512].split()[2:-1:3])
-   and e.count(e[0])!=len(e)
-   and(Y is not None or q<m//2 or max(map(len,e))<=9
-    or len(set(F[-512:].rsplit(None,64)[1::2]))<=8)):
-  _load(19290,20304)
-  from _heapq import heapify,heappop,heappush
-  d,b,c=cQ(n,m,F,b)
-  l=None
-  del F
- else:
-  g=3*m
+  global X, A, y, heapify, heappop, heappush
+  n,m,q,F,j=globals().pop("_job")
+  X = (n - 1).bit_length()
+  A = (1 << X) - 1
+  y = 10**18 << X
+  Y = None
+  if q >= 8192 and F.endswith(b"\n") and (
+      (a := len(set(F[-780:].rsplit(b"\n", 65)[1:-1]))) <= 32
+      or q >= 16384 and len(set(F[-3084:].rsplit(b"\n", 257)[1:-1])) <= 64
+      or q <= 24000 and a <= 62
+      and len(set(F[-12300:].rsplit(b"\n", 1025)[1:-1])) <= 700):
+    _load(19082,19290)
+    Y, i, F, b = dp(F, q)
   if Y is None:
-   z=F.split(None,g)
-   b=z.pop().split()
+    b = None
+  if (m >= 16384 and (e := F[:512].split()[2:-1:3])
+      and e.count(e[0]) != len(e)
+      and (Y is not None or q < m // 2 or max(map(len, e)) <= 9
+         or len(set(F[-512:].rsplit(None, 64)[1::2])) <= 8)):
+    _load(19290,20304)
+    from _heapq import heapify, heappop, heappush
+    d, b, c = cQ(n, m, F, b)
+    l = None
+    del F
   else:
-   z=F.split()
-  del F
-  _load(  450, 1426)
-  d,l,c=cO(n,m,z,g)
- k=l is not None and l>=1<<30
- u,O=dd(b,Y,q,k)
- f=dj(d,q,u,O,l,c)
- if Y is None and len(f)>=8192:
-  h=(b"%d"+b"\n%d"*(len(f)-1))%tuple(f)
- else:
-  Z=map(str,f)
-  if Y is not None:
-   Z=df(Z,Y,i)
-  h="\n".join(Z).encode()
- bL(j,h)
- posix._exit(0)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+    g = 3 * m
+    if Y is None:
+      z = F.split(None, g)
+      b = z.pop().split()
+    else:
+      z = F.split()
+    del F
+    _load(  450, 1426)
+    d, l, c = cO(n, m, z, g)
+  k = l is not None and l >= 1 << 30
+  u, O = dd(b, Y, q, k)
+  f = dj(d, q, u, O, l, c)
+  if Y is None and len(f) >= 8192:
+    h = (b"%d" + b"\n%d" * (len(f) - 1)) % tuple(f)
+  else:
+    Z = map(str, f)
+    if Y is not None:
+      Z = df(Z, Y, i)
+    h = "\n".join(Z).encode()
+  bL(j, h)
+  posix._exit(0)
 
 def ch(I, b):
   c = {}
@@ -1069,71 +919,120 @@ def cR(d, k, j):
         S = [0] * len(d)
       aN(d, b, w, c, 0, S, not j)
   return h
+def cJ(d,u,O,l,g):
+ n,q=len(d),len(u)
+ if l is None and q>=64 and q*6>=n:
+  r=q//16
+  p=[not d[s]or not d[t]for s,t in zip(u[::r],O[::r])]
+  if sum(p)*4>=len(p)and len(set(u))>=max(64,(n+23)//24):
+   exec(ro(__file__.rsplit("/",1)[0]+"/sinks.py","rb").read(),globals())
+   return dv(d,u,O)
+ f=[-1]*q
+ k={}
+ for e,(b,a)in enumerate(zip(u,O)):
+  if b==a:f[e]=0
+  else:
+   k.setdefault(b,[]).append((a,e))
+ if l is None and n>=8192 and len(k)>=64 and q<=4096:
+  _load(17129,17796)
+  cX(d,k,u,O)
+ if l is None and k:_load( 3455, 4271)
+ c=[y]*n
+ S=[0]*n if l is None else None
+ E=0
+ for b,w in k.items():
+  C={a for a,_ in w}
+  E-=y
+  if l is None:aN(d,b,C,c,E,S)
+  else:bD(d,b,C,c,E,l)
+  h=E+y
+  for a,e in w:
+   L=c[a]
+   if L<h:
+    f[e]=(L-E)>>g
+ return f
 
-def cJ(d, u, O, l, g):
-  f = [-1] * len(u)
-  k = {}
-  for e, (b, a) in enumerate(zip(u, O)):
-    if b == a:
-      f[e] = 0
-    else:
-      k.setdefault(b, []).append((a, e))
-  if l is None and len(d) >= 8192 and len(k) >= 64 and len(u) <= 4096:
-    J = range(0, len(u), max(1, len(u) // 16))
-    if sum(abs(u[i] - O[i]) > 256 for i in J) * 2 >= len(J):
-      _load(17129,17796)
-      cX(d, k)
-  if l is None and k:
-    _load( 3455, 4271)
-  c = [y] * len(d)
-  S = [0] * len(d) if l is None else None
-  E = 0
-  for b, w in k.items():
-    C = {a for a, _ in w}
-    E -= y
-    if l is None:
-      aN(d, b, C, c, E, S)
-    else:
-      bD(d, b, C, c, E, l)
-    h = E + y
-    for a, e in w:
-      L = c[a]
-      if L < h:
-        f[e] = (L - E) >> g
-  return f
+def cX(d,k,u,O):
+ J=range(0,len(u),max(1,len(u)//16))
+ if sum(abs(u[i]-O[i])>256 for i in J)*2<len(J):
+  return
+ r=A
+ for g in range(0,len(d),max(1,len(d)//32)):
+  if any(abs((e&r)-g)>256 for e in d[g]):
+   return
+ c=[]
+ Q=j=0
+ for g,G in enumerate(d):
+  for e in G:
+   a=e&r
+   if a>j:
+    j=a
+   elif a<Q:
+    while c and c[-1]>a:
+     c.pop()
+    Q=c[-1]if c else 0
+  if g==j:
+   Q=j=g+1
+   c.append(Q)
+ if len(c)==1:
+  return
+ f=[0]*len(d)
+ for h,M in enumerate(c):
+  Q=c[h-1]if h else 0
+  f[Q:M]=[h]*(M-Q)
+ for b,w in list(k.items()):
+  l=[(a,H)for a,H in w
+    if f[a]==f[b]]
+  if l:
+   k[b]=l
+  else:
+   del k[b]
 
-def cX(d, k):
-  r = A
-  for g in range(0, len(d), max(1, len(d) // 32)):
-    if any(abs((e & r) - g) > 256 for e in d[g]):
-      return
-  c = []
-  Q = j = 0
-  for g, G in enumerate(d):
-    for e in G:
-      a = e & r
-      if a > j:
-        j = a
-      elif a < Q:
-        while c and c[-1] > a:
-          c.pop()
-        Q = c[-1] if c else 0
-    if g == j:
-      Q = j = g + 1
-      c.append(Q)
-  if len(c) == 1:
-    return
-  f = [0] * len(d)
-  for h, M in enumerate(c):
-    Q = c[h - 1] if h else 0
-    f[Q:M] = [h] * (M - Q)
-  for b, w in list(k.items()):
-    i = [(a, H) for a, H in w
-         if f[a] == f[b]]
-    if i:
-      k[b] = i
-    else:
-      del k[b]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 def cI(d, u, O, f, l, e):
   g = X

@@ -68,8 +68,8 @@ def compact_locals(text):
     return re.sub(r"'(@\w+@)'", r"\1", ''.join(lines))
 
 
-def fit_dispatcher(text, size):
-    # Preserve the initial read/compile boundary and every deferred offset.
+def fit_payload(text, size):
+    # Preserve deferred ranges recorded in the dispatcher.
     # Remove optional whitespace while keeping line breaks for tracebacks.
     quoted = re.sub(r"(@\w+@)", r"'\1'", text)
     lines = quoted.splitlines(keepends=True)
@@ -92,7 +92,7 @@ def fit_dispatcher(text, size):
     text = re.sub(r"'(@\w+@)'", r"\1", text)
     used = len(re.sub(r'@\w+@', ' ' * 11, text).encode())
     if used > size:
-        raise ValueError(f'dispatcher uses {used} bytes of its {size}-byte slice')
+        raise ValueError(f'payload uses {used} bytes of its {size}-byte slice')
     return text + '\n' * (size - used)
 
 
@@ -112,11 +112,6 @@ def build(source):
     dispatcher = re.sub(r'  if n <= 128.*?(?=  Y = None)', '', dispatcher, flags=re.S)
     dispatcher = payloads.pop('cA').lstrip('\n') + dispatcher.replace('  exec(cA, globals())\n', '')
 
-    dispatcher = dispatcher.replace(
-        'exec(du, globals())',
-        'exec(ro(__file__.rsplit("/", 1)[0] + "/sinks.py", "rb").read(), globals())',
-    )
-
     calls = re.compile(r'exec\((\w+), globals\(\)\)')
     marker = re.compile(r'@(\w+)@')
 
@@ -126,9 +121,18 @@ def build(source):
     dispatcher = calls.sub(defer, dispatcher)
     dispatcher = dispatcher.replace('def D(n, m, q, F, bo):', 'def D():')
     dispatcher = dispatcher.replace('  import gc\n  gc.disable()\n', '  n,m,q,F,bo=globals().pop("_job")\n')
+    sink_load = 'exec(ro(__file__.rsplit("/",1)[0]+"/sinks.py","rb").read(),globals())'
+    payloads['cw'] = payloads['cw'].replace('exec(du, globals())', sink_load)
     payloads = {name: calls.sub(defer, text) for name, text in payloads.items()}
     dispatcher = compact_locals(dispatcher)
     payloads = {name: compact_locals(src) for name, src in payloads.items()}
+    # Keep the dispatcher and the subsequent payload offsets byte-identical.
+    # Only the many-source route can load these two slices.
+    many = payloads['cw']
+    many = re.sub(r'(?m)^( +)(if [^:\n]+:|else:)\n +([^\n:]+)\n(?=\1\S)',
+                  r'\1\2\3\n', many)
+    payloads['cw'] = fit_payload(many.lstrip('\n'), 755)
+    payloads['co'] = fit_payload(payloads['co'], 667)
     offsets = {}
     start = 0
     for name, text in payloads.items():
@@ -141,7 +145,6 @@ def build(source):
         return f'{start:>5},{end:>5}'
 
     heavy = '_base = 0000\ndef _load(a,b):exec(_parts[_base+a:_base+b],globals())\n'
-    dispatcher = fit_dispatcher(dispatcher, 2462 - len(heavy.encode()))
     heavy += marker.sub(fill, dispatcher)
     size = len(heavy.encode())
     assert 1000 <= size < 10000

@@ -960,7 +960,15 @@ def dense_heap_labels(graph, groups, distance_blocks):
 
 _MANY_SOURCES = '''
 def answer_many_sources(graph, sources, destinations, weight, shift):
-    answers = [-1] * len(sources)
+    n, q = len(graph), len(sources)
+    if weight is None and q >= 64 and q * 6 >= n:
+        # Check the sample before rebuilding the distinct-source set here.
+        r = q // 16
+        p = [not graph[s] or not graph[t] for s, t in zip(sources[::r], destinations[::r])]
+        if sum(p) * 4 >= len(p) and len(set(sources)) >= max(64, (n + 23) // 24):
+            exec(_SMALL_COMPONENT_SOURCE, globals())
+            return answer_small_components(graph, sources, destinations)
+    answers = [-1] * q
     groups = {}
     for index, (source, target) in enumerate(zip(sources, destinations)):
         if source == target:
@@ -968,16 +976,14 @@ def answer_many_sources(graph, sources, destinations, weight, shift):
         else:
             groups.setdefault(source, []).append((target, index))
 
-    if weight is None and len(graph) >= 8192 and len(groups) >= 64 and len(sources) <= 4096:
-        sample = range(0, len(sources), max(1, len(sources) // 16))
-        if sum(abs(sources[i] - destinations[i]) > 256 for i in sample) * 2 >= len(sample):
-            exec(_COMPONENT_FILTER_SOURCE, globals())
-            filter_component_queries(graph, groups)
+    if weight is None and n >= 8192 and len(groups) >= 64 and q <= 4096:
+        exec(_COMPONENT_FILTER_SOURCE, globals())
+        filter_component_queries(graph, groups, sources, destinations)
 
     if weight is None and groups:
         exec(_HEAP_SOURCE, globals())
-    dist = [WINDOW] * len(graph)
-    wanted = [0] * len(graph) if weight is None else None
+    dist = [WINDOW] * n
+    wanted = [0] * n if weight is None else None
     offset = 0
     for source, targets in groups.items():
         pending = {target for target, _ in targets}
@@ -997,7 +1003,11 @@ def answer_many_sources(graph, sources, destinations, weight, shift):
 
 
 _COMPONENT_FILTER_SOURCE = '''
-def filter_component_queries(graph, groups):
+def filter_component_queries(graph, groups, sources, destinations):
+    # Keep this sampling code with the component filter in its deferred slice.
+    sample = range(0, len(sources), max(1, len(sources) // 16))
+    if sum(abs(sources[i] - destinations[i]) > 256 for i in sample) * 2 < len(sample):
+        return
     mask = NODE_MASK
     for node in range(0, len(graph), max(1, len(graph) // 32)):
         if any(abs((edge & mask) - node) > 256 for edge in graph[node]):
@@ -1110,14 +1120,6 @@ def answer_queries(graph, sources, destinations, distinct_sources, weight, route
     if len(distinct_sources) <= 8:
         exec(_FEW_SOURCE, globals())
         return answer_few_sources(graph, sources, destinations, distinct_sources, weight, route)
-    if (weight is None and len(distinct_sources) >= 64
-            and len(distinct_sources) * 24 >= len(graph) and 6 * len(sources) >= len(graph)):
-        # Each distinct source contributes at least one query, so the sample stride is nonzero.
-        count = len(sources)
-        sample = range(0, count, count // 16)
-        if sum(not graph[sources[i]] or not graph[destinations[i]] for i in sample) * 4 >= len(sample):
-            exec(_SMALL_COMPONENT_SOURCE, globals())
-            return answer_small_components(graph, sources, destinations)
     shift = NODE_BITS if weight is None else 0
     exec(_MANY_SOURCES, globals())
     return answer_many_sources(graph, sources, destinations, weight, shift)
