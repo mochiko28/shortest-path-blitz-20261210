@@ -221,5 +221,10 @@
   "frame": "ds",
   "signum": "dt",
   "_SMALL_COMPONENT_SOURCE": "du",
-  "answer_small_components": "dv"
+  "answer_small_components": "dv",
+  "_MANY_HEAP_SOURCE": "dw",
+  "answer_many_heap": "dx",
+  "try_many_heap": "dy",
+  "_MANY_COMPONENT_SOURCE": "dz",
+  "weighted": "dA"
 }

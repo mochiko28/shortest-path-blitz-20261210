@@ -1,4 +1,4 @@
-"""Emit the plain-source front, solver and lazy sink payload."""
+"""Emit the plain-source front, solver, and deferred payloads."""
 import argparse
 from pathlib import Path
 import sys
@@ -22,7 +22,7 @@ def main():
             parser.error('--locals-only emits to standard output')
         sys.stdout.write(source)
         return
-    front, solver, sinks = build(source)
+    front, solver, sinks, many = build(source)
     if args.output_dir is None:
         sys.stdout.write(front)
         return
@@ -30,6 +30,7 @@ def main():
     (args.output_dir / 'main.py').write_text(front)
     (args.output_dir / 'solver.py').write_text(solver)
     (args.output_dir / 'sinks.py').write_text(sinks)
+    (args.output_dir / 'many.py').write_text(many)
 
 
 if __name__ == '__main__':

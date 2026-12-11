@@ -919,9 +919,10 @@ def cR(d, k, j):
         S = [0] * len(d)
       aN(d, b, w, c, 0, S, not j)
   return h
-def cJ(d,u,O,l,g):
+def cJ(d,u,O,l,h):
+ e=l is None
  n,q=len(d),len(u)
- if l is None and q>=64 and q*6>=n:
+ if e and q>=64 and q*6>=n:
   r=q//16
   p=[not d[s]or not d[t]for s,t in zip(u[::r],O[::r])]
   if sum(p)*4>=len(p)and len(set(u))>=max(64,(n+23)//24):
@@ -929,64 +930,405 @@ def cJ(d,u,O,l,g):
    return dv(d,u,O)
  f=[-1]*q
  k={}
- for e,(b,a)in enumerate(zip(u,O)):
-  if b==a:f[e]=0
+ for g,(b,a)in enumerate(zip(u,O)):
+  if b==a:f[g]=0
   else:
-   k.setdefault(b,[]).append((a,e))
- if l is None and n>=8192 and len(k)>=64 and q<=4096:
+   k.setdefault(b,[]).append((a,g))
+ if e and n>=8192 and len(k)>=64:
   _load(17129,17796)
-  cX(d,k,u,O)
- if l is None and k:_load( 3455, 4271)
+  if(result:=dy(d,k,u,O,f)):
+   return result
+ if e and k:_load( 3455, 4271)
  c=[y]*n
- S=[0]*n if l is None else None
+ S=[0]*n if e else None
  E=0
  for b,w in k.items():
   C={a for a,_ in w}
   E-=y
-  if l is None:aN(d,b,C,c,E,S)
+  if e:aN(d,b,C,c,E,S)
   else:bD(d,b,C,c,E,l)
-  h=E+y
-  for a,e in w:
+  i=E+y
+  for a,g in w:
    L=c[a]
-   if L<h:
-    f[e]=(L-E)>>g
+   if L<i:
+    f[g]=(L-E)>>h
  return f
 
-def cX(d,k,u,O):
- J=range(0,len(u),max(1,len(u)//16))
- if sum(abs(u[i]-O[i])>256 for i in J)*2<len(J):
-  return
- r=A
- for g in range(0,len(d),max(1,len(d)//32)):
-  if any(abs((e&r)-g)>256 for e in d[g]):
-   return
- c=[]
- Q=j=0
- for g,G in enumerate(d):
-  for e in G:
-   a=e&r
-   if a>j:
-    j=a
-   elif a<Q:
-    while c and c[-1]>a:
-     c.pop()
-    Q=c[-1]if c else 0
-  if g==j:
-   Q=j=g+1
-   c.append(Q)
- if len(c)==1:
-  return
- f=[0]*len(d)
- for h,M in enumerate(c):
-  Q=c[h-1]if h else 0
-  f[Q:M]=[h]*(M-Q)
- for b,w in list(k.items()):
-  l=[(a,H)for a,H in w
-    if f[a]==f[b]]
-  if l:
-   k[b]=l
-  else:
-   del k[b]
+
+
+
+
+
+
+
+def dy(d,k,u,O,a):
+ many_code=ro(__file__.rsplit("/",1)[0]+"/many.py","rb").read()
+ if len(u)<=4096:
+  exec(many_code[:786],globals())
+  cX(d,k,u,O)
+ if len(k)>=64 and max(map(len,map(d.__getitem__,k)))<64:
+  exec(many_code[786:],globals())
+  return dx(d,k,a)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

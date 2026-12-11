@@ -104,6 +104,18 @@ def build(source):
     # needed whenever the back tier runs, so compile it with its dispatcher.
     del payloads['cC']
     sinks = payloads.pop('du').lstrip('\n')
+    component = compact_locals(payloads.pop('dz')).lstrip('\n')
+    more = component + compact_locals(payloads.pop('dw'))
+    boundary = len(component.encode())
+    # Read the two payloads together. If component filtering rejects every
+    # group, the weighted heap stays uncompiled.
+    wrapper = payloads['co']
+    wrapper = wrapper.replace('  exec(dz, globals())',
+        '  many_code = ro(__file__.rsplit("/",1)[0]+"/many.py","rb").read()')
+    wrapper = wrapper.replace('    cX(', f'    exec(many_code[:{boundary}],globals())\n    cX(')
+    wrapper = wrapper.replace('    exec(dw, globals())',
+        f'    exec(many_code[{boundary}:],globals())')
+    payloads['co'] = wrapper
     dispatcher = source[source.index('def bL('):source.index("cC = '''")]
     dispatcher += source[source.index('def D():'):source.index('if __name__')]
     dispatcher = re.sub(r'def D\(\):.*?(?=  import gc)', '''def D(n, m, q, F, bo):
@@ -126,8 +138,8 @@ def build(source):
     payloads = {name: calls.sub(defer, text) for name, text in payloads.items()}
     dispatcher = compact_locals(dispatcher)
     payloads = {name: compact_locals(src) for name, src in payloads.items()}
-    # Keep the dispatcher and the subsequent payload offsets byte-identical.
-    # Only the many-source route can load these two slices.
+    # Keep the many-source and component slices compact. Both are deferred
+    # until the many-source route needs them.
     many = payloads['cw']
     many = re.sub(r'(?m)^( +)(if [^:\n]+:|else:)\n +([^\n:]+)\n(?=\1\S)',
                   r'\1\2\3\n', many)
@@ -173,4 +185,4 @@ def build(source):
     front = front.replace('      if B < 0:\n        return', '      if B<0:return')
     front = front.replace('    n, m, q = map(int, f.readline().split())\n    b = f.read()',
                           '    n,m,q=map(int,f.readline().split())\n    b=f.read()')
-    return front, heavy, compact_locals(sinks)
+    return front, heavy, compact_locals(sinks), more

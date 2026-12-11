@@ -960,8 +960,9 @@ def dense_heap_labels(graph, groups, distance_blocks):
 
 _MANY_SOURCES = '''
 def answer_many_sources(graph, sources, destinations, weight, shift):
+    weighted = weight is None
     n, q = len(graph), len(sources)
-    if weight is None and q >= 64 and q * 6 >= n:
+    if weighted and q >= 64 and q * 6 >= n:
         # Check the sample before rebuilding the distinct-source set here.
         r = q // 16
         p = [not graph[s] or not graph[t] for s, t in zip(sources[::r], destinations[::r])]
@@ -976,20 +977,20 @@ def answer_many_sources(graph, sources, destinations, weight, shift):
         else:
             groups.setdefault(source, []).append((target, index))
 
-    if weight is None and n >= 8192 and len(groups) >= 64 and q <= 4096:
+    if weighted and n >= 8192 and len(groups) >= 64:
         exec(_COMPONENT_FILTER_SOURCE, globals())
-        filter_component_queries(graph, groups, sources, destinations)
-
-    if weight is None and groups:
+        if (result := try_many_heap(graph, groups, sources, destinations, answers)):
+            return result
+    if weighted and groups:
         exec(_HEAP_SOURCE, globals())
     dist = [WINDOW] * n
-    wanted = [0] * n if weight is None else None
+    wanted = [0] * n if weighted else None
     offset = 0
     for source, targets in groups.items():
         pending = {target for target, _ in targets}
         # Labels from earlier searches lie above the current distance window.
         offset -= WINDOW
-        if weight is None:
+        if weighted:
             search_heap(graph, source, pending, dist, offset, wanted)
         else:
             search_uniform(graph, source, pending, dist, offset, weight)
@@ -1003,45 +1004,13 @@ def answer_many_sources(graph, sources, destinations, weight, shift):
 
 
 _COMPONENT_FILTER_SOURCE = '''
-def filter_component_queries(graph, groups, sources, destinations):
-    # Keep this sampling code with the component filter in its deferred slice.
-    sample = range(0, len(sources), max(1, len(sources) // 16))
-    if sum(abs(sources[i] - destinations[i]) > 256 for i in sample) * 2 < len(sample):
-        return
-    mask = NODE_MASK
-    for node in range(0, len(graph), max(1, len(graph) // 32)):
-        if any(abs((edge & mask) - node) > 256 for edge in graph[node]):
-            return
-
-    # Merge contiguous vertex ranges until all arcs are internal.
-    stops = []
-    start = end = 0
-    for node, row in enumerate(graph):
-        for edge in row:
-            target = edge & mask
-            if target > end:
-                end = target
-            elif target < start:
-                while stops and stops[-1] > target:
-                    stops.pop()
-                start = stops[-1] if stops else 0
-        if node == end:
-            start = end = node + 1
-            stops.append(start)
-    if len(stops) == 1:
-        return
-    component = [0] * len(graph)
-    for index, stop in enumerate(stops):
-        start = stops[index - 1] if index else 0
-        component[start:stop] = [index] * (stop - start)
-    for source, targets in list(groups.items()):
-        local = [(target, answer) for target, answer in targets
-                 if component[target] == component[source]]
-        if local:
-            groups[source] = local
-        else:
-            del groups[source]
-
+def try_many_heap(graph, groups, sources, destinations, answers):
+    exec(_MANY_COMPONENT_SOURCE, globals())
+    if len(sources) <= 4096:
+        filter_component_queries(graph, groups, sources, destinations)
+    if len(groups) >= 64 and max(map(len, map(graph.__getitem__, groups))) < 64:
+        exec(_MANY_HEAP_SOURCE, globals())
+        return answer_many_heap(graph, groups, answers)
 '''
 
 
@@ -1271,11 +1240,13 @@ def answer_small_components(graph, sources, destinations):
         pending = {target for target, _ in targets}
         dist[source] = source
         heap = [source]
+        # Use each improvement as a reset ticket to avoid testing for
+        # first discovery in the inner loop.
         touched = [source]
         while heap:
             key = heappop(heap)
             node = key & mask
-            if key != dist[node]:
+            if key is not dist[node]:
                 continue
             if node in pending:
                 pending.remove(node)
@@ -1285,21 +1256,122 @@ def answer_small_components(graph, sources, destinations):
             for edge in graph[node]:
                 target = edge & mask
                 candidate = base + edge
-                old = dist[target]
-                if candidate < old:
-                    if old == WINDOW:
-                        touched.append(target)
+                if candidate < dist[target]:
+                    touched.append(target)
                     dist[target] = candidate
                     heappush(heap, candidate)
         for target, index in targets:
             value = dist[target]
-            if value != WINDOW:
+            if value is not WINDOW:
                 answers[index] = value >> bits
         for node in touched:
             dist[node] = WINDOW
     return answers
 '''
 
+
+_MANY_COMPONENT_SOURCE = '''
+def filter_component_queries(graph, groups, sources, destinations):
+    # Keep this sampling code with the component filter in its deferred slice.
+    sample = range(0, len(sources), max(1, len(sources) // 16))
+    if sum(abs(sources[i] - destinations[i]) > 256 for i in sample) * 2 < len(sample):
+        return
+    mask = NODE_MASK
+    for node in range(0, len(graph), max(1, len(graph) // 32)):
+        if any(abs((edge & mask) - node) > 256 for edge in graph[node]):
+            return
+
+    # Merge contiguous vertex ranges until all arcs are internal.
+    stops = []
+    start = end = 0
+    for node, row in enumerate(graph):
+        for edge in row:
+            target = edge & mask
+            if target > end:
+                end = target
+            elif target < start:
+                while stops and stops[-1] > target:
+                    stops.pop()
+                start = stops[-1] if stops else 0
+        if node == end:
+            start = end = node + 1
+            stops.append(start)
+    if len(stops) == 1:
+        return
+    component = [0] * len(graph)
+    for index, stop in enumerate(stops):
+        start = stops[index - 1] if index else 0
+        component[start:stop] = [index] * (stop - start)
+    for source, targets in list(groups.items()):
+        local = [(target, answer) for target, answer in targets
+                 if component[target] == component[source]]
+        if local:
+            groups[source] = local
+        else:
+            del groups[source]
+
+'''
+
+
+_MANY_HEAP_SOURCE = '''
+def answer_many_heap(graph, groups, answers):
+    mask = NODE_MASK
+    bits = NODE_BITS
+    dist = [WINDOW] * len(graph)
+    wanted = [0] * len(graph)
+    pop = heappop
+    push = heappush
+    for source, targets in groups.items():
+        if not graph[source]:
+            continue
+        stamp = source + 1
+        remaining = 0
+        for target, _ in targets:
+            if wanted[target] != stamp:
+                wanted[target] = stamp
+                remaining += 1
+        dist[source] = source
+        heap = [source]
+        # A successful relaxation may add a reset ticket for the same
+        # vertex twice. Clearing a label twice is harmless and avoids an
+        # extra first-touch check inside the relaxation loop.
+        touched = [source]
+        while heap:
+            key = pop(heap)
+            node = key & mask
+            if key is not dist[node]:
+                continue
+            if wanted[node] == stamp:
+                remaining -= 1
+                if not remaining:
+                    break
+            base = key - node
+            for edge in graph[node]:
+                target = edge & mask
+                candidate = base + edge
+                if candidate < dist[target]:
+                    dist[target] = candidate
+                    touched.append(target)
+                    onward = graph[target]
+                    if len(onward) <= 1 and wanted[target] != stamp:
+                        if not onward:
+                            continue
+                        following, = onward
+                        candidate += following - target
+                        target = following & mask
+                        if candidate >= dist[target]:
+                            continue
+                        dist[target] = candidate
+                        touched.append(target)
+                    push(heap, candidate)
+        for target, index in targets:
+            value = dist[target]
+            if value is not WINDOW:
+                answers[index] = value >> bits
+        for node in touched:
+            dist[node] = WINDOW
+    return answers
+'''
 
 def main():
     global NODE_BITS, NODE_MASK, WINDOW, heapify, heappop, heappush

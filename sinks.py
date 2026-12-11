@@ -20,7 +20,7 @@ def dv(d, u, O):
     while f:
       o = heappop(f)
       g = o & r
-      if o != c[g]:
+      if o is not c[g]:
         continue
       if g in C:
         C.remove(g)
@@ -30,15 +30,13 @@ def dv(d, u, O):
       for e in d[g]:
         a = e & r
         p = base + e
-        old = c[a]
-        if p < old:
-          if old == y:
-            touched.append(a)
+        if p < c[a]:
+          touched.append(a)
           c[a] = p
           heappush(f, p)
     for a, h in w:
       L = c[a]
-      if L != y:
+      if L is not y:
         i[h] = L >> T
     for g in touched:
       c[g] = y
