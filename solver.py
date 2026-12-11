@@ -1717,41 +1717,223 @@ def dy(d,k,u,O,a):
 
 
 
-def cI(d, u, O, f, l, e):
-  g = X
-  if len(f) == 1:
-    b = next(iter(f))
-    w = set(O)
-    w.discard(b)
-    k = {b: w}
-  else:
-    k = {b: set() for b in f}
-    for b, a in zip(u, O):
-      k[b].add(a)
-    for b, w in k.items():
-      w.discard(b)
-  if e == 1:
-    _load( 7790, 9365)
-    h = cG(d, k)
-    g = 0
-  elif e == 2 and min(map(len, k.values()), default=128) >= 128:
-    _load(11543,13429)
-    h = cS(d, k)
-  else:
-    h = None
-    if (len(d) >= 1024 and 2 <= len(k) <= 8
-        and 8 <= sum(map(len, k.values())) <= 64):
-      _load( 9656,11543)
-      h = do(d, k)
-    if h is None:
-      _load(15165,16901)
-      h = cR(d, k, e == 2)
-  if len(h) == 1:
-    c = next(iter(h.values()))
-    return [-1 if (L := c[a]) == y else L >> g
-        for a in O]
-  return [-1 if (L := h[b][a]) == y else L >> g
-      for b, a in zip(u, O)]
+def cI(d,u,O,f,l,e):
+ g=X
+ if len(f)==1:
+  b,=f
+  k={b:set(O)}
+ else:
+  k={b:set()for b in f}
+  any(map(set.add,map(k.__getitem__,u),O))
+ any(map(set.discard,k.values(),k))
+ if e==1:
+  _load( 7790, 9365)
+  h=cG(d,k)
+  g=0
+ elif e==2 and min(map(len,k.values()),default=128)>=128:
+  _load(11543,13429)
+  h=cS(d,k)
+ else:
+  h=None
+  if(len(d)>=1024 and 2<=len(k)<=8
+    and 8<=sum(map(len,k.values()))<=64):
+   _load( 9656,11543)
+   h=do(d,k)
+  if h is None:
+   _load(15165,16901)
+   h=cR(d,k,e==2)
+ if len(h)==1:
+  c=next(iter(h.values()))
+  return[-1 if(L:=c[a])==y else L>>g
+    for a in O]
+ return[-1 if(L:=h[b][a])==y else L>>g
+   for b,a in zip(u,O)]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 def qp(a, q, d, J):
   u = None
@@ -1768,25 +1950,131 @@ def qp(a, q, d, J):
   if u is not None:
     return u, list(map(int, a[1::2]))
 
-def cI(d, u, O, e, l, f):
-  if len(e) == 1:
-    b = next(iter(e))
-    w = set(O)
-    w.discard(b)
-    k = {b: w}
-  else:
-    k = {b: set() for b in e}
-    for b, a in zip(u, O):
-      k[b].add(a)
-    for b, w in k.items():
-      w.discard(b)
-  h = dq(d, k, l)
-  if len(h) == 1:
-    c = next(iter(h.values()))
-    return [-1 if (L := c[a]) == y else L
-        for a in O]
-  return [-1 if (L := h[b][a]) == y else L
-      for b, a in zip(u, O)]
+def cI(d,u,O,e,l,f):
+ if len(e)==1:
+  b,=e
+  k={b:set(O)}
+ else:
+  k={b:set()for b in e}
+  any(map(set.add,map(k.__getitem__,u),O))
+ any(map(set.discard,k.values(),k))
+ h=dq(d,k,l)
+ if len(h)==1:
+  c=next(iter(h.values()))
+  return[-1 if(L:=c[a])==y else L
+    for a in O]
+ return[-1 if(L:=h[b][a])==y else L
+   for b,a in zip(u,O)]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 def dp(F, q):
   Y = F.rsplit(bytes((10,)), q + 1)

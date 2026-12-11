@@ -1050,16 +1050,13 @@ _FEW_SOURCE = '''
 def answer_few_sources(graph, sources, destinations, distinct_sources, weight, route):
     shift = NODE_BITS if weight is None else 0
     if len(distinct_sources) == 1:
-        source = next(iter(distinct_sources))
-        targets = set(destinations)
-        targets.discard(source)
-        groups = {source: targets}
+        source, = distinct_sources
+        groups = {source: set(destinations)}
     else:
         groups = {source: set() for source in distinct_sources}
-        for source, target in zip(sources, destinations):
-            groups[source].add(target)
-        for source, targets in groups.items():
-            targets.discard(source)
+        # Both set methods return None, so any drains the complete map.
+        any(map(set.add, map(groups.__getitem__, sources), destinations))
+    any(map(set.discard, groups.values(), groups))
 
     if weight is not None:
         labels = uniform_labels(graph, groups, weight)

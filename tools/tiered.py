@@ -143,6 +143,9 @@ def build(source):
     payloads = {name: calls.sub(defer, text) for name, text in payloads.items()}
     dispatcher = compact_locals(dispatcher)
     payloads = {name: compact_locals(src) for name, src in payloads.items()}
+    # Keep both few-source changes within their existing deferred ranges.
+    payloads["cr"] = fit_payload(payloads["cr"], 842)
+    payloads["cU"] = fit_payload(payloads["cU"], 444)
     # Keep the many-source and component slices compact. Both are deferred
     # until the many-source route needs them.
     many = payloads['cw']
