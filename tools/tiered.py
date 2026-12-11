@@ -68,6 +68,34 @@ def compact_locals(text):
     return re.sub(r"'(@\w+@)'", r"\1", ''.join(lines))
 
 
+def fit_dispatcher(text, size):
+    # Preserve the initial read/compile boundary and every deferred offset.
+    # Remove optional whitespace while keeping line breaks for tracebacks.
+    quoted = re.sub(r"(@\w+@)", r"'\1'", text)
+    lines = quoted.splitlines(keepends=True)
+    tokens = list(tokenize.generate_tokens(StringIO(quoted).readline))
+    for previous, token in reversed(list(zip(tokens, tokens[1:]))):
+        row, first = previous.end
+        token_row, last = token.start
+        if row != token_row or first >= last:
+            continue
+        if previous.type in (tokenize.INDENT, tokenize.DEDENT, tokenize.NEWLINE, tokenize.NL):
+            continue
+        if not previous.string or not token.string:
+            continue
+        if previous.string[-1].isalnum() and token.string[0].isalnum():
+            continue
+        if previous.type == tokenize.NAME and token.type == tokenize.NAME:
+            continue
+        lines[row - 1] = lines[row - 1][:first] + lines[row - 1][last:]
+    text = re.sub(r'^ +', lambda match: ' ' * (len(match[0]) // 2), ''.join(lines), flags=re.M)
+    text = re.sub(r"'(@\w+@)'", r"\1", text)
+    used = len(re.sub(r'@\w+@', ' ' * 11, text).encode())
+    if used > size:
+        raise ValueError(f'dispatcher uses {used} bytes of its {size}-byte slice')
+    return text + '\n' * (size - used)
+
+
 def build(source):
     source = split_uniform(source)
     payloads = {node.targets[0].id: node.value.value
@@ -75,6 +103,7 @@ def build(source):
     # The front supplies the bounded small-graph agenda. Query preparation is
     # needed whenever the back tier runs, so compile it with its dispatcher.
     del payloads['cC']
+    sinks = payloads.pop('du').lstrip('\n')
     dispatcher = source[source.index('def bL('):source.index("cC = '''")]
     dispatcher += source[source.index('def D():'):source.index('if __name__')]
     dispatcher = re.sub(r'def D\(\):.*?(?=  import gc)', '''def D(n, m, q, F, bo):
@@ -82,6 +111,11 @@ def build(source):
 ''', dispatcher, flags=re.S)
     dispatcher = re.sub(r'  if n <= 128.*?(?=  Y = None)', '', dispatcher, flags=re.S)
     dispatcher = payloads.pop('cA').lstrip('\n') + dispatcher.replace('  exec(cA, globals())\n', '')
+
+    dispatcher = dispatcher.replace(
+        'exec(du, globals())',
+        'exec(ro(__file__.rsplit("/", 1)[0] + "/sinks.py", "rb").read(), globals())',
+    )
 
     calls = re.compile(r'exec\((\w+), globals\(\)\)')
     marker = re.compile(r'@(\w+)@')
@@ -107,6 +141,7 @@ def build(source):
         return f'{start:>5},{end:>5}'
 
     heavy = '_base = 0000\ndef _load(a,b):exec(_parts[_base+a:_base+b],globals())\n'
+    dispatcher = fit_dispatcher(dispatcher, 2462 - len(heavy.encode()))
     heavy += marker.sub(fill, dispatcher)
     size = len(heavy.encode())
     assert 1000 <= size < 10000
@@ -135,4 +170,4 @@ def build(source):
     front = front.replace('      if B < 0:\n        return', '      if B<0:return')
     front = front.replace('    n, m, q = map(int, f.readline().split())\n    b = f.read()',
                           '    n,m,q=map(int,f.readline().split())\n    b=f.read()')
-    return front, heavy
+    return front, heavy, compact_locals(sinks)

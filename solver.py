@@ -1,97 +1,247 @@
 _base = 2462
 def _load(a,b):exec(_parts[_base+a:_base+b],globals())
-def dd(a, Y, q, f):
-  u = None
-  if Y is None and q >= 8192:
-    J = a[:64:2]
-    B = J[0]
-    c = len(set(J))
-    if c <= 4 and (not f or c == 1):
-      b = a[::2]
-      if c == 1 and B == b[-1] and b.count(B) == q:
-        u = [int(B)] * q
-      elif not f:
-        g = {d: int(d) for d in set(J)}
-        try:
-          u = list(map(g.__getitem__, b))
-        except KeyError:
-          pass
-      if u is not None:
-        O = list(map(int, a[1::2]))
-      del b
-  if u is None:
-    e = list(map(int, a))
-    u = e[::2]
-    O = e[1::2]
-  return u, O
-def cK(d, u, O, b, l, a):
-  if len(b) <= 8:
-    if l is None:
-      _load(17796,18638)
-    else:
-      _load(18638,19082)
-    return cI(d, u, O, b, l, a)
-  c = X if l is None else 0
-  _load(16374,17129)
-  return cJ(d, u, O, l, c)
-def dj(d, q, u, O, l, b):
-  a = set(u)
-  if l is None and q >= 1024 and len(a) * 4 >= len(d):
-    _load( 1426, 1984)
-    c = bu(d)
-    if c is not None:
-      return cH(c, u, O)
-  return cK(d, u, O, a, l, b)
-def bL(b, a):
-  with open(b, "wb") as Z:
-    Z.write(a)
+def dd(a,Y,q,f):
+ u=None
+ if Y is None and q>=8192:
+  J=a[:64:2]
+  B=J[0]
+  c=len(set(J))
+  if c<=4 and(not f or c==1):
+   b=a[::2]
+   if c==1 and B==b[-1]and b.count(B)==q:
+    u=[int(B)]*q
+   elif not f:
+    g={d:int(d)for d in set(J)}
+    try:
+     u=list(map(g.__getitem__,b))
+    except KeyError:
+     pass
+   if u is not None:
+    O=list(map(int,a[1::2]))
+   del b
+ if u is None:
+  e=list(map(int,a))
+  u=e[::2]
+  O=e[1::2]
+ return u,O
+def cK(d,u,O,b,l,a):
+ if len(b)<=8:
+  if l is None:
+   _load(17796,18638)
+  else:
+   _load(18638,19082)
+  return cI(d,u,O,b,l,a)
+ if(l is None and len(b)>=64
+   and len(b)*24>=len(d)and 6*len(u)>=len(d)):
+  count=len(u)
+  J=range(0,count,count//16)
+  if sum(not d[u[i]]or not d[O[i]]for i in J)*4>=len(J):
+   exec(ro(__file__.rsplit("/",1)[0]+"/sinks.py","rb").read(),globals())
+   return dv(d,u,O)
+ c=X if l is None else 0
+ _load(16374,17129)
+ return cJ(d,u,O,l,c)
+def dj(d,q,u,O,l,b):
+ a=set(u)
+ if l is None and q>=1024 and len(a)*4>=len(d):
+  _load( 1426, 1984)
+  c=bu(d)
+  if c is not None:
+   return cH(c,u,O)
+ return cK(d,u,O,a,l,b)
+def bL(b,a):
+ with open(b,"wb")as Z:
+  Z.write(a)
 def D():
-  global X, A, y, heapify, heappop, heappush
-  n,m,q,F,j=globals().pop("_job")
-  X = (n - 1).bit_length()
-  A = (1 << X) - 1
-  y = 10**18 << X
-  Y = None
-  if q >= 8192 and F.endswith(b"\n") and (
-      (a := len(set(F[-780:].rsplit(b"\n", 65)[1:-1]))) <= 32
-      or q >= 16384 and len(set(F[-3084:].rsplit(b"\n", 257)[1:-1])) <= 64
-      or q <= 24000 and a <= 62
-      and len(set(F[-12300:].rsplit(b"\n", 1025)[1:-1])) <= 700):
-    _load(19082,19290)
-    Y, i, F, b = dp(F, q)
+ global X,A,y,heapify,heappop,heappush
+ n,m,q,F,j=globals().pop("_job")
+ X=(n-1).bit_length()
+ A=(1<<X)-1
+ y=10**18<<X
+ Y=None
+ if q>=8192 and F.endswith(b"\n")and(
+   (a:=len(set(F[-780:].rsplit(b"\n",65)[1:-1])))<=32
+   or q>=16384 and len(set(F[-3084:].rsplit(b"\n",257)[1:-1]))<=64
+   or q<=24000 and a<=62
+   and len(set(F[-12300:].rsplit(b"\n",1025)[1:-1]))<=700):
+  _load(19082,19290)
+  Y,i,F,b=dp(F,q)
+ if Y is None:
+  b=None
+ if(m>=16384 and(e:=F[:512].split()[2:-1:3])
+   and e.count(e[0])!=len(e)
+   and(Y is not None or q<m//2 or max(map(len,e))<=9
+    or len(set(F[-512:].rsplit(None,64)[1::2]))<=8)):
+  _load(19290,20304)
+  from _heapq import heapify,heappop,heappush
+  d,b,c=cQ(n,m,F,b)
+  l=None
+  del F
+ else:
+  g=3*m
   if Y is None:
-    b = None
-  if (m >= 16384 and (e := F[:512].split()[2:-1:3])
-      and e.count(e[0]) != len(e)
-      and (Y is not None or q < m // 2 or max(map(len, e)) <= 9
-         or len(set(F[-512:].rsplit(None, 64)[1::2])) <= 8)):
-    _load(19290,20304)
-    from _heapq import heapify, heappop, heappush
-    d, b, c = cQ(n, m, F, b)
-    l = None
-    del F
+   z=F.split(None,g)
+   b=z.pop().split()
   else:
-    g = 3 * m
-    if Y is None:
-      z = F.split(None, g)
-      b = z.pop().split()
-    else:
-      z = F.split()
-    del F
-    _load(  450, 1426)
-    d, l, c = cO(n, m, z, g)
-  k = l is not None and l >= 1 << 30
-  u, O = dd(b, Y, q, k)
-  f = dj(d, q, u, O, l, c)
-  if Y is None and len(f) >= 8192:
-    h = (b"%d" + b"\n%d" * (len(f) - 1)) % tuple(f)
-  else:
-    Z = map(str, f)
-    if Y is not None:
-      Z = df(Z, Y, i)
-    h = "\n".join(Z).encode()
-  bL(j, h)
-  posix._exit(0)
+   z=F.split()
+  del F
+  _load(  450, 1426)
+  d,l,c=cO(n,m,z,g)
+ k=l is not None and l>=1<<30
+ u,O=dd(b,Y,q,k)
+ f=dj(d,q,u,O,l,c)
+ if Y is None and len(f)>=8192:
+  h=(b"%d"+b"\n%d"*(len(f)-1))%tuple(f)
+ else:
+  Z=map(str,f)
+  if Y is not None:
+   Z=df(Z,Y,i)
+  h="\n".join(Z).encode()
+ bL(j,h)
+ posix._exit(0)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 def ch(I, b):
   c = {}

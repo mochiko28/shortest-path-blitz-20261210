@@ -219,5 +219,7 @@
   "uniform_labels": "dq",
   "width": "dr",
   "frame": "ds",
-  "signum": "dt"
+  "signum": "dt",
+  "_SMALL_COMPONENT_SOURCE": "du",
+  "answer_small_components": "dv"
 }

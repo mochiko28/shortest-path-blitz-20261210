@@ -1110,6 +1110,14 @@ def answer_queries(graph, sources, destinations, distinct_sources, weight, route
     if len(distinct_sources) <= 8:
         exec(_FEW_SOURCE, globals())
         return answer_few_sources(graph, sources, destinations, distinct_sources, weight, route)
+    if (weight is None and len(distinct_sources) >= 64
+            and len(distinct_sources) * 24 >= len(graph) and 6 * len(sources) >= len(graph)):
+        # Each distinct source contributes at least one query, so the sample stride is nonzero.
+        count = len(sources)
+        sample = range(0, count, count // 16)
+        if sum(not graph[sources[i]] or not graph[destinations[i]] for i in sample) * 4 >= len(sample):
+            exec(_SMALL_COMPONENT_SOURCE, globals())
+            return answer_small_components(graph, sources, destinations)
     shift = NODE_BITS if weight is None else 0
     exec(_MANY_SOURCES, globals())
     return answer_many_sources(graph, sources, destinations, weight, shift)
@@ -1239,6 +1247,55 @@ def build_streamed_graph(n, m, raw, query_tokens):
     route = 1 if light_misses <= 1 else 2 if sample_road and short_weights else 0
     return graph, query_tokens, route
 
+'''
+
+
+_SMALL_COMPONENT_SOURCE = '''
+def answer_small_components(graph, sources, destinations):
+    n = len(graph)
+    mask = NODE_MASK
+    bits = NODE_BITS
+    answers = [-1] * len(sources)
+    groups = {}
+    from itertools import chain as chain_rows
+    incoming = set(map(mask.__and__, chain_rows.from_iterable(graph)))
+    for index, (source, target) in enumerate(zip(sources, destinations)):
+        if source == target:
+            answers[index] = 0
+        elif graph[source] and target in incoming:
+            groups.setdefault(source, []).append((target, index))
+    dist = [WINDOW] * n
+    for source, targets in groups.items():
+        pending = {target for target, _ in targets}
+        dist[source] = source
+        heap = [source]
+        touched = [source]
+        while heap:
+            key = heappop(heap)
+            node = key & mask
+            if key != dist[node]:
+                continue
+            if node in pending:
+                pending.remove(node)
+                if not pending:
+                    break
+            base = key - node
+            for edge in graph[node]:
+                target = edge & mask
+                candidate = base + edge
+                old = dist[target]
+                if candidate < old:
+                    if old == WINDOW:
+                        touched.append(target)
+                    dist[target] = candidate
+                    heappush(heap, candidate)
+        for target, index in targets:
+            value = dist[target]
+            if value != WINDOW:
+                answers[index] = value >> bits
+        for node in touched:
+            dist[node] = WINDOW
+    return answers
 '''
 
 

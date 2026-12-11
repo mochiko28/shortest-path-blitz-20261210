@@ -1,4 +1,4 @@
-"""Emit the plain-source front and solver from their readable copies."""
+"""Emit the plain-source front, solver and lazy sink payload."""
 import argparse
 from pathlib import Path
 import sys
@@ -14,7 +14,7 @@ def main():
     parser.add_argument('--locals-only', action='store_true',
                         help='Emit the untiered solver with its readable global names')
     parser.add_argument('--output-dir', type=Path,
-                        help='Write both generated source files to this directory')
+                        help='Write generated source files to this directory')
     args = parser.parse_args()
     source = shorten(args.source.read_text(), rename_globals=not args.locals_only)
     if args.locals_only:
@@ -22,13 +22,14 @@ def main():
             parser.error('--locals-only emits to standard output')
         sys.stdout.write(source)
         return
-    front, solver = build(source)
+    front, solver, sinks = build(source)
     if args.output_dir is None:
         sys.stdout.write(front)
         return
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / 'main.py').write_text(front)
     (args.output_dir / 'solver.py').write_text(solver)
+    (args.output_dir / 'sinks.py').write_text(sinks)
 
 
 if __name__ == '__main__':
