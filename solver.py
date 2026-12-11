@@ -27,12 +27,12 @@ def dd(a, Y, q, f):
 def cK(d, u, O, b, l, a):
   if len(b) <= 8:
     if l is None:
-      _load(17634,18476)
+      _load(17796,18638)
     else:
-      _load(18476,18920)
+      _load(18638,19082)
     return cI(d, u, O, b, l, a)
   c = X if l is None else 0
-  _load(16212,16967)
+  _load(16374,17129)
   return cJ(d, u, O, l, c)
 def dj(d, q, u, O, l, b):
   a = set(u)
@@ -57,7 +57,7 @@ def D():
       or q >= 16384 and len(set(F[-3084:].rsplit(b"\n", 257)[1:-1])) <= 64
       or q <= 24000 and a <= 62
       and len(set(F[-12300:].rsplit(b"\n", 1025)[1:-1])) <= 700):
-    _load(18920,19128)
+    _load(19082,19290)
     Y, i, F, b = dp(F, q)
   if Y is None:
     b = None
@@ -65,7 +65,7 @@ def D():
       and e.count(e[0]) != len(e)
       and (Y is not None or q < m // 2 or max(map(len, e)) <= 9
          or len(set(F[-512:].rsplit(None, 64)[1::2])) <= 8)):
-    _load(19128,20142)
+    _load(19290,20304)
     from _heapq import heapify, heappop, heappush
     d, b, c = cQ(n, m, F, b)
     l = None
@@ -582,30 +582,30 @@ def cG(d, k):
               s.append(a)
   return h
 
-def cN(d, q, b, a, i=None):
-  m = 1024 if i is None else min(1024, i[0])
+def cN(d, q, b, a, u, t, s, base):
+  m = min(1024, u[0])
   if m <= 1:
     return None
   T = X
   r = A
   W = heappop
   D = heappush
-  t = [y] * len(d)
-  s = [y] * len(d)
-  t[b] = b
-  s[a] = a
-  j = [b]
-  l = [a]
-  h = y
+  limit_label = base + y
+  t[b] = seed_source = base + b
+  s[a] = seed_target = base + a
+  j = [seed_source]
+  l = [seed_target]
+  twice = base + base
+  i = twice + y
   n = m
   while j and l:
-    w, B = j[0], l[0]
-    if w + B >= h and (w >> T) + (B >> T) >= h >> T:
+    x, C = j[0], l[0]
+    if x + C >= i and (x >> T) + (C >> T) >= i >> T:
       break
     if len(j) <= len(l):
-      f, c, z, C = j, t, s, d
+      f, c, B, h = j, t, s, d
     else:
-      f, c, z, C = l, s, t, q
+      f, c, B, h = l, s, t, q
     o = W(f)
     g = o & r
     if o is not c[g]:
@@ -614,25 +614,24 @@ def cN(d, q, b, a, i=None):
     if not n:
       return None
     v = o - g
-    for e in C[g]:
+    for e in h[g]:
       k = e & r
       p = v + e
       if p < c[k]:
         c[k] = p
         D(f, p)
-        x = z[k]
-        if x != y:
-          u = p + x - 2 * k
-          if u < h:
-            h = u
-  if i is not None:
-    i[0] -= m - n
-  return h
+        z = B[k]
+        if z < limit_label:
+          w = p + z - 2 * k
+          if w < i:
+            i = w
+  u[0] -= m - n
+  return i - twice
 def do(d, k):
   j = 0
   for b, w in k.items():
-    m = {e & A for e in d[b]}
-    j += len(w - m)
+    o = {e & A for e in d[b]}
+    j += len(w - o)
   if j < 8:
     return None
   r = A
@@ -641,19 +640,23 @@ def do(d, k):
     for e in G:
       a = e & r
       f[a].append(e - a + b)
-  n = max(max(map(len, d)), max(map(len, f)))
-  g = 65536 // (1 + n)
+  p = max(max(map(len, d)), max(map(len, f)))
+  g = 65536 // (1 + p)
   if g <= 1:
     return None
   h = {}
   S = [0] * len(d)
   i = False
+  base = y * sum(map(len, k.values()))
+  l = [base] * len(d)
+  n = l.copy()
   for b, w in k.items():
     c = h[b] = [y] * len(d)
     c[b] = b
-    l = [g]
+    m = [g]
     for a in w:
-      L = cN(d, f, b, a, l)
+      base -= y
+      L = cN(d, f, b, a, m, l, n, base)
       if L is None:
         if not i:
           _load( 3455, 4271)
@@ -867,7 +870,7 @@ def cR(d, k, j):
       if (R in k and len(d[x]) <= 32
           and max([(x - b) % n for b in k]) < len(k)
           and R in [e & A for e in d[x]]):
-        _load(13206,14188)
+        _load(13368,14350)
         h = dc(d, k, x, -1)
         if h is not None:
           return h
@@ -907,7 +910,7 @@ def cR(d, k, j):
         and (3 * len(w) >= len(d)
            or i and 5 * len(w) >= len(d))):
       if "cg" not in globals():
-        _load(12759,13206)
+        _load(12921,13368)
       cg(d, b, c)
     else:
       if not a:
@@ -928,7 +931,7 @@ def cJ(d, u, O, l, g):
   if l is None and len(d) >= 8192 and len(k) >= 64 and len(u) <= 4096:
     J = range(0, len(u), max(1, len(u) // 16))
     if sum(abs(u[i] - O[i]) > 256 for i in J) * 2 >= len(J):
-      _load(16967,17634)
+      _load(17129,17796)
       cX(d, k)
   if l is None and k:
     _load( 3455, 4271)
@@ -1000,16 +1003,16 @@ def cI(d, u, O, f, l, e):
     h = cG(d, k)
     g = 0
   elif e == 2 and min(map(len, k.values()), default=128) >= 128:
-    _load(10873,12759)
+    _load(11035,12921)
     h = cS(d, k)
   else:
     h = None
     if (len(d) >= 1024 and 2 <= len(k) <= 8
         and 8 <= sum(map(len, k.values())) <= 64):
-      _load( 9341,10873)
+      _load( 9341,11035)
       h = do(d, k)
     if h is None:
-      _load(14188,16212)
+      _load(14350,16374)
       h = cR(d, k, e == 2)
   if len(h) == 1:
     c = next(iter(h.values()))

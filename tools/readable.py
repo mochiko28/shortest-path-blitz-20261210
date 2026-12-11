@@ -570,21 +570,22 @@ def _light_weight_labels(graph, groups):
 
 
 _SPARSE_TARGETS_SOURCE = '''
-def bidirectional_distance(graph, reverse, source, target, work=None):
-    limit = 1024 if work is None else min(1024, work[0])
+def bidirectional_distance(graph, reverse, source, target, work, forward_dist, reverse_dist, base):
+    limit = min(1024, work[0])
     if limit <= 1:
         return None
     bits = NODE_BITS
     mask = NODE_MASK
     pop = heappop
     push = heappush
-    forward_dist = [WINDOW] * len(graph)
-    reverse_dist = [WINDOW] * len(graph)
-    forward_dist[source] = source
-    reverse_dist[target] = target
-    forward = [source]
-    backward = [target]
-    best = WINDOW
+    # Previous pairs left labels at or above this pair's exclusive limit.
+    limit_label = base + WINDOW
+    forward_dist[source] = seed_source = base + source
+    reverse_dist[target] = seed_target = base + target
+    forward = [seed_source]
+    backward = [seed_target]
+    twice = base + base
+    best = twice + WINDOW
     budget = limit
     while forward and backward:
         # A sum of packed keys can only overestimate the distance sum.
@@ -610,13 +611,12 @@ def bidirectional_distance(graph, reverse, source, target, work=None):
                 dist[neighbor] = candidate
                 push(heap, candidate)
                 opposite = other[neighbor]
-                if opposite != WINDOW:
+                if opposite < limit_label:
                     joined = candidate + opposite - 2 * neighbor
                     if joined < best:
                         best = joined
-    if work is not None:
-        work[0] -= limit - budget
-    return best
+    work[0] -= limit - budget
+    return best - twice
 
 
 def sparse_target_labels(graph, groups):
@@ -644,12 +644,18 @@ def sparse_target_labels(graph, groups):
     labels = {}
     wanted = [0] * len(graph)
     heap_loaded = False
+    # Decreasing packed offsets let both directions share labels across pairs.
+    # WINDOW exceeds the maximum supported path weight after packing.
+    base = WINDOW * sum(map(len, groups.values()))
+    forward_dist = [base] * len(graph)
+    reverse_dist = forward_dist.copy()
     for source, targets in groups.items():
         dist = labels[source] = [WINDOW] * len(graph)
         dist[source] = source
         work = [budget]
         for target in targets:
-            value = bidirectional_distance(graph, reverse, source, target, work)
+            base -= WINDOW
+            value = bidirectional_distance(graph, reverse, source, target, work, forward_dist, reverse_dist, base)
             if value is None:
                 if not heap_loaded:
                     exec(_HEAP_SOURCE, globals())

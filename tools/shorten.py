@@ -9,7 +9,9 @@ import ast
 import builtins
 from io import StringIO
 from itertools import chain, product
+import json
 import keyword
+from pathlib import Path
 from string import ascii_letters
 import tokenize
 
@@ -78,6 +80,11 @@ def change(text, names, payloads=None):
 def shorten(source, rename_globals=True):
     tree = ast.parse(source)
     payloads = [node.value.value for node in tree.body if isinstance(node, ast.Assign)]
+    if rename_globals:
+        # Keep the dispatcher aliases and the unchanged payloads stable.
+        names = json.loads(Path(__file__).with_name("bindings.json").read_text())
+        return compact_layout(change(source, names, set(payloads)))
+
     trees = [tree, *(ast.parse(string) for string in payloads)]
     reserved = set(dir(builtins)) | set(keyword.kwlist)
     declared = set()
@@ -99,7 +106,7 @@ def shorten(source, rename_globals=True):
                 reserved.update(alias.asname or alias.name for alias in node.names)
     declared.update(global_names)
     # Keep Python builtins, current names and aliases outside the new namespace.
-    candidates = (declared if rename_globals else declared - global_names) - reserved
+    candidates = declared - global_names - reserved
     reserved.update(declared)
     alphabet = iter(ascii_letters)
     pairs = ("".join(pair) for pair in product(ascii_letters, repeat=2))
