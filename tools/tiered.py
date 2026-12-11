@@ -104,8 +104,12 @@ def build(source):
     # needed whenever the back tier runs, so compile it with its dispatcher.
     del payloads['cC']
     sinks = payloads.pop('du').lstrip('\n')
+    many_buckets = compact_locals(payloads.pop('mB')).lstrip('\n')
     component = compact_locals(payloads.pop('dz')).lstrip('\n')
-    more = component + compact_locals(payloads.pop('dw'))
+    heap = compact_locals(payloads.pop('dw')).lstrip('\n')
+    heap = heap.replace('exec(mB, globals())',
+        'exec(ro(__file__.rsplit("/",1)[0]+"/many_buckets.py","rb").read(),globals())')
+    more = component + fit_payload(heap, 1008)
     boundary = len(component.encode())
     # Read the two payloads together. If component filtering rejects every
     # group, the weighted heap stays uncompiled.
@@ -190,4 +194,4 @@ def build(source):
     front = front.replace('      if B < 0:\n        return', '      if B<0:return')
     front = front.replace('    n, m, q = map(int, f.readline().split())\n    b = f.read()',
                           '    n,m,q=map(int,f.readline().split())\n    b=f.read()')
-    return front, heavy, compact_locals(sinks), more
+    return front, heavy, compact_locals(sinks), more, many_buckets

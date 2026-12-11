@@ -1368,6 +1368,10 @@ def filter_component_queries(graph, groups, sources, destinations):
 
 _MANY_HEAP_SOURCE = '''
 def answer_many_heap(graph, groups, answers):
+    if len(answers) >= 8192 and len(answers) >= 64 * len(groups):
+        exec(_MANY_BUCKET_SOURCE, globals())
+        if try_many_buckets(graph, groups, answers):
+            return answers
     mask = NODE_MASK
     bits = NODE_BITS
     dist = [WINDOW] * len(graph)
@@ -1470,6 +1474,57 @@ def try_broad_blocks(graph, source, dist):
     except IndexError:
         _road_blocks_failed = True
         dist[:] = [WINDOW] * len(graph)
+        return False
+    return True
+'''
+
+_MANY_BUCKET_SOURCE = '''
+def try_many_buckets(graph, groups, answers):
+    if any(max(row, default=0) >= 1 << (NODE_BITS + 10)
+           for row in graph[::max(1, len(graph) // 16)]):
+        return False
+    mask = NODE_MASK
+    bits = NODE_BITS
+    width = bits + 8
+    unseen = WINDOW
+    labels = [unseen] * len(graph)
+    buckets = [[] for _ in range(64)]
+    # Bound speculative work across all groups by both graph and query size.
+    # Each scanned edge also pays for at most one queued relaxation and reset.
+    # Completed groups have exact answers if a later group falls back.
+    budget = min(7 * len(graph), 4 * len(answers))
+    try:
+        for source, targets in groups.items():
+            labels[source] = source
+            touched = [source]
+            buckets[0].append(source)
+            for bucket in buckets:
+                if not bucket:
+                    continue
+                for key in bucket:
+                    node = key & mask
+                    if labels[node] is not key:
+                        continue
+                    row = graph[node]
+                    budget -= len(row) + 1
+                    if budget < 0:
+                        return False
+                    base = key - node
+                    for edge in row:
+                        target = edge & mask
+                        candidate = base + edge
+                        if candidate < labels[target]:
+                            buckets[candidate >> width].append(candidate)
+                            labels[target] = candidate
+                            touched.append(target)
+                bucket.clear()
+            for target, index in targets:
+                value = labels[target]
+                if value is not unseen:
+                    answers[index] = value >> bits
+            for node in touched:
+                labels[node] = unseen
+    except IndexError:
         return False
     return True
 '''

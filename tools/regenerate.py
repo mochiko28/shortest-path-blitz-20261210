@@ -22,7 +22,7 @@ def main():
             parser.error('--locals-only emits to standard output')
         sys.stdout.write(source)
         return
-    front, solver, sinks, many = build(source)
+    front, solver, sinks, many, many_buckets = build(source)
     if args.output_dir is None:
         sys.stdout.write(front)
         return
@@ -31,6 +31,7 @@ def main():
     (args.output_dir / 'solver.py').write_text(solver)
     (args.output_dir / 'sinks.py').write_text(sinks)
     (args.output_dir / 'many.py').write_text(many)
+    (args.output_dir / 'many_buckets.py').write_text(many_buckets)
 
 
 if __name__ == '__main__':

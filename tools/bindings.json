@@ -228,5 +228,7 @@
   "_MANY_COMPONENT_SOURCE": "dz",
   "weighted": "dA",
   "_ROAD_BROAD_SOURCE": "rB",
-  "try_broad_blocks": "rH"
+  "try_broad_blocks": "rH",
+  "_MANY_BUCKET_SOURCE": "mB",
+  "try_many_buckets": "mH"
 }
