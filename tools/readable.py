@@ -810,30 +810,28 @@ def search_broad(graph, source, dist):
             return
     dist[source] = source
     heap = [source]
-    # Bound speculative forwarding across the whole search. Once the budget
-    # is spent, later improvements go through the heap in distance order.
-    remaining = len(graph)
     while heap:
         key = pop(heap)
         node = key & mask
         if key is not dist[node]:
             continue
-        outgoing = graph[node]
         distance = key - node
-        for edge in outgoing:
+        for edge in graph[node]:
             target = edge & mask
             candidate = distance + edge
-            while candidate < dist[target]:
+            if candidate < dist[target]:
                 dist[target] = candidate
                 row = graph[target]
-                if len(row) != 1 or not remaining:
-                    if row:
-                        push(heap, candidate)
-                    break
-                remaining -= 1
-                following, = row
-                candidate += following - target
-                target = following & mask
+                # A vertex with one exit needs no heap entry once its
+                # improved distance has been propagated down that edge.
+                if len(row) == 1:
+                    following, = row
+                    candidate += following - target
+                    target = following & mask
+                    if candidate >= dist[target]: continue
+                    dist[target] = candidate
+                    row = graph[target]
+                if row: push(heap, candidate)
 '''
 
 

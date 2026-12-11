@@ -1094,28 +1094,30 @@ def cg(d,b,c):
    return
  c[b]=b
  f=[b]
- K=len(d)
  while f:
   o=W(f)
   g=o&r
   if o is not c[g]:
    continue
-  I=d[g]
   v=o-g
-  for e in I:
+  for e in d[g]:
    a=e&r
    p=v+e
-   while p<c[a]:
+   if p<c[a]:
     c[a]=p
     G=d[a]
-    if len(G)!=1 or not K:
-     if G:
-      i(f,p)
-     break
-    K-=1
-    h,=G
-    p+=h-a
-    a=h&r
+    if len(G)==1:
+     h,=G
+     p+=h-a
+     a=h&r
+     if p>=c[a]:continue
+     c[a]=p
+     G=d[a]
+    if G:i(f,p)
+
+
+
+
 
 
 def dc(d, k, x, t):
