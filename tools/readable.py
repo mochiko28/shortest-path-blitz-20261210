@@ -348,6 +348,37 @@ def chain_labels(graph):
 
 
 _SHARED_SOURCE = '''
+def answer_shared(graph, groups, root, labels, wanted):
+    bits = {source: 1 << i for i, source in enumerate(groups) if source != root}
+    chain = None
+    if root == 0 and len(graph[0]) < 16 and any(edge & NODE_MASK == 1 for edge in graph[0]):
+        exec(_NATURAL_CHAIN_SOURCE, globals())
+        chain = chain_labels(graph)
+    if chain is None:
+        exec(_SHARED_HEAP_SOURCE, globals())
+        root_dist, ancestors = shared_labels(graph, root, bits)
+    else:
+        root_dist = chain
+    labels[root] = root_dist
+    del groups[root]
+    for source, targets in groups.items():
+        dist = [WINDOW] * len(graph)
+        bit = bits[source]
+        if chain is None:
+            certified = {target for target in targets if ancestors[target] & bit}
+        else:
+            certified = {target for target in targets if target >= source}
+        search_heap(graph, source, targets - certified, dist, 0, wanted)
+        # A suffix of a shortest path is itself shortest.
+        offset = root_dist[source] & ~NODE_MASK
+        for target in certified:
+            dist[target] = root_dist[target] - offset
+        labels[source] = dist
+    return labels
+'''
+
+
+_SHARED_HEAP_SOURCE = '''
 def shared_labels(graph, root, source_bits):
     dist = [WINDOW] * len(graph)
     ancestors = [0] * len(graph)
@@ -369,34 +400,6 @@ def shared_labels(graph, root, source_bits):
                 ancestors[target] = mask
                 heappush(heap, candidate)
     return dist, ancestors
-
-
-def answer_shared(graph, groups, root, labels, wanted):
-    bits = {source: 1 << i for i, source in enumerate(groups) if source != root}
-    chain = None
-    if root == 0 and len(graph[0]) < 16 and any(edge & NODE_MASK == 1 for edge in graph[0]):
-        exec(_NATURAL_CHAIN_SOURCE, globals())
-        chain = chain_labels(graph)
-    if chain is None:
-        root_dist, ancestors = shared_labels(graph, root, bits)
-    else:
-        root_dist = chain
-    labels[root] = root_dist
-    del groups[root]
-    for source, targets in groups.items():
-        dist = [WINDOW] * len(graph)
-        bit = bits[source]
-        if chain is None:
-            certified = {target for target in targets if ancestors[target] & bit}
-        else:
-            certified = {target for target in targets if target >= source}
-        search_heap(graph, source, targets - certified, dist, 0, wanted)
-        # A suffix of a shortest path is itself shortest.
-        offset = root_dist[source] & ~NODE_MASK
-        for target in certified:
-            dist[target] = root_dist[target] - offset
-        labels[source] = dist
-    return labels
 '''
 
 
@@ -569,6 +572,27 @@ def _light_weight_labels(graph, groups):
 '''
 
 
+_SPARSE_COMPONENT_SOURCE = '''
+def sparse_components(graph, reverse):
+    # A forward search cannot reach a different weak component.
+    mask = NODE_MASK
+    component = [-1] * len(graph)
+    for root in range(len(graph)):
+        if component[root] >= 0:
+            continue
+        component[root] = root
+        queue = [root]
+        for node in queue:
+            for row in (graph[node], reverse[node]):
+                for edge in row:
+                    neighbor = edge & mask
+                    if component[neighbor] < 0:
+                        component[neighbor] = root
+                        queue.append(neighbor)
+    return component
+'''
+
+
 _SPARSE_TARGETS_SOURCE = '''
 def bidirectional_distance(graph, reverse, source, target, work, forward_dist, reverse_dist, base):
     limit = min(1024, work[0])
@@ -643,6 +667,7 @@ def sparse_target_labels(graph, groups):
         return None
     labels = {}
     wanted = [0] * len(graph)
+    component = None
     heap_loaded = False
     # Decreasing packed offsets let both directions share labels across pairs.
     # WINDOW exceeds the maximum supported path weight after packing.
@@ -652,11 +677,17 @@ def sparse_target_labels(graph, groups):
     for source, targets in groups.items():
         dist = labels[source] = [WINDOW] * len(graph)
         dist[source] = source
+        if component is not None:
+            targets = {target for target in targets if component[target] == component[source]}
         work = [budget]
         for target in targets:
             base -= WINDOW
             value = bidirectional_distance(graph, reverse, source, target, work, forward_dist, reverse_dist, base)
             if value is None:
+                if component is None:
+                    exec(_SPARSE_COMPONENT_SOURCE, globals())
+                    component = sparse_components(graph, reverse)
+                    targets = {target for target in targets if component[target] == component[source]}
                 if not heap_loaded:
                     exec(_HEAP_SOURCE, globals())
                     heap_loaded = True
@@ -879,7 +910,7 @@ def ordered_chain_labels(graph, groups, root, direction):
 '''
 
 
-_DENSE_SOURCE = '''
+_NEARBY_SOURCE = '''
 def sources_are_nearby(graph, groups, root):
     remaining = set(groups)
     remaining.remove(root)
@@ -899,30 +930,35 @@ def sources_are_nearby(graph, groups, root):
                     return True
                 queue.append(target)
     return False
+'''
 
 
+_DENSE_SOURCE = '''
 def dense_heap_labels(graph, groups, distance_blocks):
-    wide = max(64, len(graph) // 4)
-    if len(graph) >= 4096 and 2 <= len(groups) <= 8 and min(map(len, groups.values()), default=128) >= 128:
-        n = len(graph)
+    n = len(graph)
+    count = len(groups)
+    wide = max(64, n // 4)
+    min_targets = min(map(len, groups.values()), default=128)
+    dense_batch = 2 <= count <= 8 and min_targets >= 128
+    if n >= 4096 and dense_batch:
         for root in groups:
             successor = (root - 1) % n
             if (successor in groups and len(graph[root]) <= 32
-                    and max([(root - source) % n for source in groups]) < len(groups)
+                    and max([(root - source) % n for source in groups]) < count
                     and successor in [edge & NODE_MASK for edge in graph[root]]):
                 exec(_ORDERED_CHAIN_SOURCE, globals())
                 labels = ordered_chain_labels(graph, groups, root, -1)
                 if labels is not None:
                     return labels
     # The highest-numbered vertex can only have non-increasing edges.
-    if len(graph) >= 256 and not graph[-1]:
+    if n >= 256 and not graph[-1]:
         for node in groups:
             if min([edge & NODE_MASK for edge in graph[node][:8]], default=node + 1) <= node:
                 break
         else:
-            if (len(groups) > 1
+            if (count > 1
                     and max(map(len, map(graph.__getitem__, groups))) >= wide
-                    and min(map(len, groups.values()), default=128) >= 128):
+                    and min_targets >= 128):
                 exec(_FORWARD_PREFIX_SOURCE, globals())
                 labels = forward_prefix_labels(graph, groups)
             else:
@@ -932,8 +968,9 @@ def dense_heap_labels(graph, groups, distance_blocks):
                 return labels
     heap_loaded = False
     labels = {}
-    if 2 <= len(groups) <= 8 and min(map(len, groups.values()), default=128) >= 128:
+    if dense_batch:
         root = min(groups)
+        exec(_NEARBY_SOURCE, globals())
         if sources_are_nearby(graph, groups, root):
             exec(_SHARED_SOURCE, globals())
             exec(_HEAP_SOURCE, globals())
@@ -942,19 +979,18 @@ def dense_heap_labels(graph, groups, distance_blocks):
 
     # With several dense query blocks, a wide source can favor the broad
     # heap independently of the other sources' degrees.
-    broad = (len(graph) >= 4096 and len(groups) >= 3
-             and 8 * min(map(len, groups.values())) >= len(graph))
+    broad = n >= 4096 and count >= 3 and 8 * min_targets >= n
     for source, targets in groups.items():
         dist = labels[source] = [WINDOW] * len(graph)
         outgoing = graph[source]
-        if (targets and len(groups) == 1 and len(outgoing) >= wide
+        if (targets and count == 1 and len(outgoing) >= wide
                 and [not graph[edge & NODE_MASK] for edge in outgoing].count(True) * 2 >= len(outgoing)):
             exec(_LEAF_HEAP_SOURCE, globals())
             search_leaf_heap(graph, source, targets, dist)
-        elif (len(graph) >= 4096 and len(outgoing) < 64
-              and (3 * len(targets) >= len(graph)
-                   or broad and 5 * len(targets) >= len(graph))
-              or broad and len(outgoing) * 10 >= len(graph)
+        elif (n >= 4096 and len(outgoing) < 64
+              and (3 * len(targets) >= n
+                   or broad and 5 * len(targets) >= n)
+              or broad and len(outgoing) * 10 >= n
               and len(targets) * 2 >= len(outgoing)):
             if "search_broad" not in globals():
                 exec(_BROAD_SOURCE, globals())
@@ -1067,32 +1103,37 @@ def answer_few_sources(graph, sources, destinations, distinct_sources, weight, r
 '''
 
 
+_SAMPLED_QUERY_SOURCE = '''
+def prepare_sampled_queries(query_tokens, q, wide_uniform, sample):
+    sources = None
+    fields = query_tokens[::2]
+    first = query_tokens[0]
+    if len(sample) == 1 and fields.count(first) == q:
+        sources = [int(first)] * q
+    elif not wide_uniform:
+        numeric_sources = {field: int(field) for field in sample}
+        try:
+            sources = list(map(numeric_sources.__getitem__, fields))
+        except KeyError:
+            # A source absent from the sample can appear later.
+            pass
+    if sources is not None:
+        return sources, list(map(int, query_tokens[1::2]))
+'''
+
+
 _QUERY_SOURCE = '''
 def prepare_queries(query_tokens, lines, q, wide_uniform):
-    sources = None
     if lines is None and q >= 8192:
         sample = set(query_tokens[:64:2])
         sampled_sources = len(sample)
         if sampled_sources <= 4 and (not wide_uniform or sampled_sources == 1):
-            fields = query_tokens[::2]
-            first = query_tokens[0]
-            if sampled_sources == 1 and fields.count(first) == q:
-                sources = [int(first)] * q
-            elif not wide_uniform:
-                numeric_sources = {field: int(field) for field in sample}
-                try:
-                    sources = list(map(numeric_sources.__getitem__, fields))
-                except KeyError:
-                    # A source absent from the sample can appear later.
-                    pass
-            if sources is not None:
-                destinations = list(map(int, query_tokens[1::2]))
-            del fields
-    if sources is None:
-        queries = list(map(int, query_tokens))
-        sources = queries[::2]
-        destinations = queries[1::2]
-    return sources, destinations
+            exec(_SAMPLED_QUERY_SOURCE, globals())
+            sampled = prepare_sampled_queries(query_tokens, q, wide_uniform, sample)
+            if sampled is not None:
+                return sampled
+    queries = list(map(int, query_tokens))
+    return queries[::2], queries[1::2]
 
 
 def solve_graph(graph, q, sources, destinations, weight, route):

@@ -230,5 +230,11 @@
   "_ROAD_BROAD_SOURCE": "rB",
   "try_broad_blocks": "rH",
   "_MANY_BUCKET_SOURCE": "mB",
-  "try_many_buckets": "mH"
+  "try_many_buckets": "mH",
+  "_SHARED_HEAP_SOURCE": "sh",
+  "_NEARBY_SOURCE": "ns",
+  "_SAMPLED_QUERY_SOURCE": "sq",
+  "prepare_sampled_queries": "qp",
+  "_SPARSE_COMPONENT_SOURCE": "scS",
+  "sparse_components": "sc"
 }

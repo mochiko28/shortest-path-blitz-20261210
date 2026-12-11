@@ -55,7 +55,7 @@ def M():
   p=sys.argv[0]
   global _parts,_job
   _parts=ro(p[:p.rfind("/")+1]+"solver.py","rb").read()
-  exec(_parts[:2289],globals())
+  exec(_parts[:2035],globals())
   _job=n,m,q,b,out
   del b
   D()

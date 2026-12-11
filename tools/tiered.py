@@ -150,8 +150,7 @@ def build(source):
                   r'\1\2\3\n', many)
     payloads['cw'] = fit_payload(many.lstrip('\n'), 755)
     payloads['co'] = fit_payload(payloads['co'], 667)
-    payloads['cp'] = fit_payload(payloads['cp'], 2024)
-    # Leave all later ranges at their existing offsets.
+    # Keep the reserved sizes of the broad and weighted-tail payloads.
     payloads['cl'] = fit_payload(payloads['cl'], 447)
     payloads['cu'] = fit_payload(payloads['cu'], 938)
     offsets = {}
