@@ -955,7 +955,7 @@ def cg(d,b,c):
  i=heappush
  if len(d)>=10000 and 0<max(d[b],default=0)<1<<(X+11):
   if'rH'not in globals():
-   _load(20304,21009)
+   _load(20304,21216)
   if rH(d,b,c):
    return
  c[b]=b
@@ -2025,7 +2025,11 @@ def cQ(n, m, F, f):
   t = 1 if k <= 1 else 2 if s and h else 0
   return d, f, t
 
+_road_blocks_failed = False
 def rH(d, b, c):
+  global _road_blocks_failed
+  if _road_blocks_failed:
+    return False
   T = X
   r = A
   i = T + 7
@@ -2043,8 +2047,10 @@ def rH(d, b, c):
         if o is not c[g]:
           continue
         G = d[g]
-        h -= 1 + len(G)
-        if h < 0:
+        degree = len(G)
+        h -= 1 + degree
+        if degree > 64 or h < 0:
+          _road_blocks_failed = True
           c[:] = [y] * len(d)
           return False
         base = o - g
@@ -2055,6 +2061,7 @@ def rH(d, b, c):
             f[p >> i].append(p)
             c[a] = p
   except IndexError:
+    _road_blocks_failed = True
     c[:] = [y] * len(d)
     return False
   return True

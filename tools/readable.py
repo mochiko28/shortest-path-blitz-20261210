@@ -1427,7 +1427,14 @@ def answer_many_heap(graph, groups, answers):
 '''
 
 _ROAD_BROAD_SOURCE = '''
+_road_blocks_failed = False
+
 def try_broad_blocks(graph, source, dist):
+    global _road_blocks_failed
+    # A failed trial restarts in the heap. Keep that cost to one trial
+    # across the query's source groups.
+    if _road_blocks_failed:
+        return False
     bits = NODE_BITS
     mask = NODE_MASK
     width = bits + 7
@@ -1447,8 +1454,10 @@ def try_broad_blocks(graph, source, dist):
                 if key is not dist[node]:
                     continue
                 row = graph[node]
-                budget -= 1 + len(row)
-                if budget < 0:
+                degree = len(row)
+                budget -= 1 + degree
+                if degree > 64 or budget < 0:
+                    _road_blocks_failed = True
                     dist[:] = [WINDOW] * len(graph)
                     return False
                 base = key - node
@@ -1459,6 +1468,7 @@ def try_broad_blocks(graph, source, dist):
                         buckets[candidate >> width].append(candidate)
                         dist[target] = candidate
     except IndexError:
+        _road_blocks_failed = True
         dist[:] = [WINDOW] * len(graph)
         return False
     return True
