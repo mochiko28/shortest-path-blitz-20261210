@@ -1257,41 +1257,43 @@ def build_streamed_graph(n, m, raw, query_tokens):
 
 
 _SMALL_COMPONENT_SOURCE = '''
-def dense_agenda(graph, groups, answers, labels):
-    # A queued packed key is both a tentative label and a later reset ticket.
-    # Every strict improvement is queued, so draining the worklist propagates
-    # each vertex's final label. A stale key has a replacement in the queue.
+def dense_agenda(graph, groups, answers, labels, destinations):
+    # Every improvement leaves a pending visit. A vertex already in the
+    # queue will use its latest label when visited. Processed entries also
+    # identify the labels to reset before the next source.
     mask, bits = NODE_MASK, NODE_BITS
     budget = 262144
     # Grant credit for live queries, with a per-source cap on repetitions.
     credit = 1024 - budget
+    pending = bytearray(len(graph))
     for source, targets in groups:
         count = len(targets)
         credit += (count if count < 64 else 64) * 8
         stop = -credit if credit < 0 else 0
         labels[source] = source
+        pending[source] = 1
         queue = [source]
-        for key in queue:
-            node = key & mask
-            if key is not labels[node]:
-                continue
+        for node in queue:
+            pending[node] = 0
             row = graph[node]
             budget -= len(row) + 1
             if budget < stop:
                 return source, targets
-            base = key - node
+            base = labels[node] - node
             for edge in row:
                 target = edge & mask
                 candidate = base + edge
                 if candidate < labels[target]:
                     labels[target] = candidate
-                    queue.append(candidate)
-        for target, index in targets:
-            value = labels[target]
+                    if not pending[target]:
+                        pending[target] = 1
+                        queue.append(target)
+        for index in targets:
+            value = labels[destinations[index]]
             if value is not WINDOW:
                 answers[index] = value >> bits
-        for key in queue:
-            labels[key & mask] = WINDOW
+        for node in queue:
+            labels[node] = WINDOW
     return None
 
 def answer_small_components(graph, sources, destinations):
@@ -1299,26 +1301,33 @@ def answer_small_components(graph, sources, destinations):
     mask = NODE_MASK
     bits = NODE_BITS
     answers = [-1] * len(sources)
-    groups = {}
+    groups = []
+    # Keep groups in first-seen order. An index already identifies its
+    # destination, so the group stores only the original answer positions.
+    by_source = [None] * n
     from itertools import chain as chain_rows
     incoming = set(map(mask.__and__, chain_rows.from_iterable(graph)))
     for index, (source, target) in enumerate(zip(sources, destinations)):
         if source == target:
             answers[index] = 0
         elif graph[source] and target in incoming:
-            groups.setdefault(source, []).append((target, index))
+            targets = by_source[source]
+            if targets is None:
+                targets = by_source[source] = []
+                groups.append((source, targets))
+            targets.append(index)
     dist = [WINDOW] * n
-    pending_groups = groups.items()
+    pending_groups = groups
     if len(sources) >= n and len(groups) >= 64:
         pending_groups = iter(pending_groups)
-        interrupted = dense_agenda(graph, pending_groups, answers, dist)
+        interrupted = dense_agenda(graph, pending_groups, answers, dist, destinations)
         if interrupted is None:
             return answers
         # Keep completed answers and restart the interrupted source.
         dist = [WINDOW] * n
         pending_groups = chain_rows((interrupted,), pending_groups)
     for source, targets in pending_groups:
-        pending = {target for target, _ in targets}
+        pending = set(map(destinations.__getitem__, targets))
         dist[source] = source
         heap = [source]
         # Use each improvement as a reset ticket to avoid testing for
@@ -1341,8 +1350,8 @@ def answer_small_components(graph, sources, destinations):
                     touched.append(target)
                     dist[target] = candidate
                     heappush(heap, candidate)
-        for target, index in targets:
-            value = dist[target]
+        for index in targets:
+            value = dist[destinations[index]]
             if value is not WINDOW:
                 answers[index] = value >> bits
         for node in touched:
