@@ -1,20 +1,35 @@
-"""Emit a plain-source solver from its readable copy."""
+"""Emit the plain-source front and solver from their readable copies."""
 import argparse
 from pathlib import Path
 import sys
 
 from shorten import shorten
+from tiered import build
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", nargs="?", type=Path,
-                        default=Path(__file__).with_name("readable.py"))
-    parser.add_argument("--locals-only", action="store_true",
-                        help="Preserve the readable source's global names")
+    parser.add_argument('source', nargs='?', type=Path,
+                        default=Path(__file__).with_name('readable.py'))
+    parser.add_argument('--locals-only', action='store_true',
+                        help='Emit the untiered solver with its readable global names')
+    parser.add_argument('--output-dir', type=Path,
+                        help='Write both generated source files to this directory')
     args = parser.parse_args()
-    sys.stdout.write(shorten(args.source.read_text(), rename_globals=not args.locals_only))
+    source = shorten(args.source.read_text(), rename_globals=not args.locals_only)
+    if args.locals_only:
+        if args.output_dir:
+            parser.error('--locals-only emits to standard output')
+        sys.stdout.write(source)
+        return
+    front, solver = build(source)
+    if args.output_dir is None:
+        sys.stdout.write(front)
+        return
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    (args.output_dir / 'main.py').write_text(front)
+    (args.output_dir / 'solver.py').write_text(solver)
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

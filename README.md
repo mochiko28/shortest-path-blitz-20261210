@@ -8,7 +8,7 @@ This exact Dijkstra-based shortest path solver uses only the Python 3.13 standar
 
 ## Run it
 
-`main.py` is generated from `tools/readable.py` by `tools/regenerate.py` with Python 3.13.
+`main.py` and `solver.py` are generated with Python 3.13 from the readable source in `tools/`. Run `python3.13 -B tools/regenerate.py --output-dir .` to regenerate both files.
 
 ```sh
 python3 main.py
