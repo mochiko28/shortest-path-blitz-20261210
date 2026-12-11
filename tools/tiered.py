@@ -3,6 +3,8 @@ import ast
 from pathlib import Path
 import re
 from io import StringIO
+from string import ascii_letters
+import symtable
 import tokenize
 
 
@@ -37,6 +39,35 @@ def split_uniform(source):
     return source
 
 
+def compact_locals(text):
+    # Quote deferred range markers so the generated source can be parsed.
+    text = re.sub(r"(@\w+@)", r"'\1'", text)
+    tree = ast.parse(text)
+    table = symtable.symtable(text, '', 'exec')
+    symbols = {child.get_lineno(): child for child in table.get_children()}
+    lines = text.splitlines(True)
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        start = node.lineno - 1
+        block = ''.join(lines[start:node.end_lineno])
+        tokens = list(tokenize.generate_tokens(StringIO(block).readline))
+        used = {tok.string for tok in tokens if tok.type == tokenize.NAME}
+        table = symbols[node.lineno]
+        # The current generated functions call one another positionally.
+        names = sorted((s.get_name() for s in table.get_symbols()
+                        if s.is_local() and len(s.get_name()) == 2),
+                       key=lambda name: (-block.count(name), name))
+        available = (name for name in ascii_letters if name not in used)
+        aliases = dict(zip(names, available))
+        for previous, tok in reversed(list(zip(tokens, tokens[1:]))):
+            if tok.type == tokenize.NAME and previous.string != '.' and tok.string in aliases:
+                row, col = tok.start
+                line = lines[start + row - 1]
+                lines[start + row - 1] = line[:col] + aliases[tok.string] + line[tok.end[1]:]
+    return re.sub(r"'(@\w+@)'", r"\1", ''.join(lines))
+
+
 def build(source):
     source = split_uniform(source)
     payloads = {node.targets[0].id: node.value.value
@@ -62,6 +93,8 @@ def build(source):
     dispatcher = dispatcher.replace('def D(n, m, q, F, bo):', 'def D():')
     dispatcher = dispatcher.replace('  import gc\n  gc.disable()\n', '  n,m,q,F,bo=globals().pop("_job")\n')
     payloads = {name: calls.sub(defer, text) for name, text in payloads.items()}
+    dispatcher = compact_locals(dispatcher)
+    payloads = {name: compact_locals(src) for name, src in payloads.items()}
     offsets = {}
     start = 0
     for name, text in payloads.items():
