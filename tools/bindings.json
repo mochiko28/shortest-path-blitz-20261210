@@ -226,5 +226,7 @@
   "answer_many_heap": "dx",
   "try_many_heap": "dy",
   "_MANY_COMPONENT_SOURCE": "dz",
-  "weighted": "dA"
+  "weighted": "dA",
+  "_ROAD_BROAD_SOURCE": "rB",
+  "try_broad_blocks": "rH"
 }

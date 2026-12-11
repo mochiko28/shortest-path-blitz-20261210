@@ -74,6 +74,11 @@ def change(text, names, payloads=None):
         if text.count(lookup) != 1:
             raise ValueError(repr(lookup))
         text = text.replace(lookup, f'"{names["search_broad"]}" not in globals()')
+    lookup = "'try_broad_blocks' not in globals()"
+    if lookup in text and "try_broad_blocks" in names:
+        if text.count(lookup) != 1:
+            raise ValueError(repr(lookup))
+        text = text.replace(lookup, f"'{names['try_broad_blocks']}' not in globals()")
     return text
 
 

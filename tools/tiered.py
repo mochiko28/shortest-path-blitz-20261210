@@ -116,12 +116,13 @@ def build(source):
     wrapper = wrapper.replace('    exec(dw, globals())',
         f'    exec(many_code[{boundary}:],globals())')
     payloads['co'] = wrapper
-    dispatcher = source[source.index('def bL('):source.index("cC = '''")]
-    dispatcher += source[source.index('def D():'):source.index('if __name__')]
+    dispatcher = source[source.index('def D():'):source.index('if __name__')]
     dispatcher = re.sub(r'def D\(\):.*?(?=  import gc)', '''def D(n, m, q, F, bo):
   global X, A, y, heapify, heappop, heappush
 ''', dispatcher, flags=re.S)
-    dispatcher = re.sub(r'  if n <= 128.*?(?=  Y = None)', '', dispatcher, flags=re.S)
+    dispatcher = re.sub(r'  if n <= 128.*?(?=  Y =)', '', dispatcher, flags=re.S)
+    # The front already owns output and process exit.
+    dispatcher = re.sub(r'  bL\((\w+), (\w+)\)\n  posix\._exit\(0\)', r'  W(\1, \2)', dispatcher)
     dispatcher = payloads.pop('cA').lstrip('\n') + dispatcher.replace('  exec(cA, globals())\n', '')
 
     calls = re.compile(r'exec\((\w+), globals\(\)\)')
@@ -146,6 +147,8 @@ def build(source):
     payloads['cw'] = fit_payload(many.lstrip('\n'), 755)
     payloads['co'] = fit_payload(payloads['co'], 667)
     payloads['cp'] = fit_payload(payloads['cp'], 2024)
+    # Leave all later ranges at their existing offsets.
+    payloads['cl'] = fit_payload(payloads['cl'], 447)
     payloads['cu'] = fit_payload(payloads['cu'], 938)
     offsets = {}
     start = 0

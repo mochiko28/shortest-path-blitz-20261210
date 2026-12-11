@@ -1,57 +1,52 @@
-_base = 2462
+_base = 2289
 def _load(a,b):exec(_parts[_base+a:_base+b],globals())
 def dd(a, Y, q, f):
   u = None
   if Y is None and q >= 8192:
-    J = a[:64:2]
-    B = J[0]
-    c = len(set(J))
-    if c <= 4 and (not f or c == 1):
-      b = a[::2]
-      if c == 1 and B == b[-1] and b.count(B) == q:
+    J = set(a[:64:2])
+    b = len(J)
+    if b <= 4 and (not f or b == 1):
+      c = a[::2]
+      B = a[0]
+      if b == 1 and c.count(B) == q:
         u = [int(B)] * q
       elif not f:
-        g = {d: int(d) for d in set(J)}
+        g = {d: int(d) for d in J}
         try:
-          u = list(map(g.__getitem__, b))
+          u = list(map(g.__getitem__, c))
         except KeyError:
           pass
       if u is not None:
         O = list(map(int, a[1::2]))
-      del b
+      del c
   if u is None:
     e = list(map(int, a))
     u = e[::2]
     O = e[1::2]
   return u, O
-def cK(d, u, O, b, l, a):
+def dj(d, q, u, O, l, a):
+  b = set(u)
+  if l is None and q >= 1024 and len(b) * 4 >= len(d):
+    _load( 1426, 1984)
+    c = bu(d)
+    if c is not None:
+      return cH(c, u, O)
   if len(b) <= 8:
     if l is None:
       _load(17796,18638)
     else:
       _load(18638,19082)
     return cI(d, u, O, b, l, a)
-  c = X if l is None else 0
+  e = X if l is None else 0
   _load(16374,17129)
-  return cJ(d, u, O, l, c)
-def dj(d, q, u, O, l, b):
-  a = set(u)
-  if l is None and q >= 1024 and len(a) * 4 >= len(d):
-    _load( 1426, 1984)
-    c = bu(d)
-    if c is not None:
-      return cH(c, u, O)
-  return cK(d, u, O, a, l, b)
-def bL(b, a):
-  with open(b, "wb") as Z:
-    Z.write(a)
+  return cJ(d, u, O, l, e)
 def D():
   global X, A, y, heapify, heappop, heappush
   n,m,q,F,j=globals().pop("_job")
   X = (n - 1).bit_length()
   A = (1 << X) - 1
   y = 10**18 << X
-  Y = None
+  Y = b = None
   if q >= 8192 and F.endswith(b"\n") and (
       (a := len(set(F[-780:].rsplit(b"\n", 65)[1:-1]))) <= 32
       or q >= 16384 and len(set(F[-3084:].rsplit(b"\n", 257)[1:-1])) <= 64
@@ -59,8 +54,6 @@ def D():
       and len(set(F[-12300:].rsplit(b"\n", 1025)[1:-1])) <= 700):
     _load(19082,19290)
     Y, i, F, b = dp(F, q)
-  if Y is None:
-    b = None
   if (m >= 16384 and (e := F[:512].split()[2:-1:3])
       and e.count(e[0]) != len(e)
       and (Y is not None or q < m // 2 or max(map(len, e)) <= 9
@@ -90,8 +83,7 @@ def D():
     if Y is not None:
       Z = df(Z, Y, i)
     h = "\n".join(Z).encode()
-  bL(j, h)
-  posix._exit(0)
+  W(j, h)
 
 def ch(I, b):
   c = {}
@@ -957,34 +949,40 @@ def bN(d, k):
       aN(d, b, w, c, 0, [0] * len(d))
   return h
 
-def cg(d, b, c):
-  r = A
-  W = heappop
-  i = heappush
-  c[b] = b
-  f = [b]
-  K = len(d)
-  while f:
-    o = W(f)
-    g = o & r
-    if o is not c[g]:
-      continue
-    I = d[g]
-    v = o - g
-    for e in I:
-      a = e & r
-      p = v + e
-      while p < c[a]:
-        c[a] = p
-        G = d[a]
-        if len(G) != 1 or not K:
-          if G:
-            i(f, p)
-          break
-        K -= 1
-        h, = G
-        p += h - a
-        a = h & r
+def cg(d,b,c):
+ r=A
+ W=heappop
+ i=heappush
+ if len(d)>=10000 and 0<max(d[b],default=0)<1<<(X+11):
+  if'rH'not in globals():
+   _load(20304,21009)
+  if rH(d,b,c):
+   return
+ c[b]=b
+ f=[b]
+ K=len(d)
+ while f:
+  o=W(f)
+  g=o&r
+  if o is not c[g]:
+   continue
+  I=d[g]
+  v=o-g
+  for e in I:
+   a=e&r
+   p=v+e
+   while p<c[a]:
+    c[a]=p
+    G=d[a]
+    if len(G)!=1 or not K:
+     if G:
+      i(f,p)
+     break
+    K-=1
+    h,=G
+    p+=h-a
+    a=h&r
+
 
 def dc(d, k, x, t):
   n = len(d)
@@ -2026,3 +2024,37 @@ def cQ(n, m, F, f):
     Q = j
   t = 1 if k <= 1 else 2 if s and h else 0
   return d, f, t
+
+def rH(d, b, c):
+  T = X
+  r = A
+  i = T + 7
+  if any(len(G) > 16 or max(G, default=0) >= 1 << (T + 15)
+       for G in d[::max(1, len(d) // 16)]):
+    return False
+  h = 3 * len(d)
+  f = [[] for _ in range(1024)]
+  c[b] = b
+  f[0].append(b)
+  try:
+    for bucket in f:
+      for o in bucket:
+        g = o & r
+        if o is not c[g]:
+          continue
+        G = d[g]
+        h -= 1 + len(G)
+        if h < 0:
+          c[:] = [y] * len(d)
+          return False
+        base = o - g
+        for e in G:
+          a = e & r
+          p = base + e
+          if p < c[a]:
+            f[p >> i].append(p)
+            c[a] = p
+  except IndexError:
+    c[:] = [y] * len(d)
+    return False
+  return True

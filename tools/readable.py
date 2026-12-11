@@ -785,6 +785,11 @@ def search_broad(graph, source, dist):
     mask = NODE_MASK
     pop = heappop
     push = heappush
+    if len(graph) >= 10000 and 0 < max(graph[source], default=0) < 1 << (NODE_BITS + 11):
+        if 'try_broad_blocks' not in globals():
+            exec(_ROAD_BROAD_SOURCE, globals())
+        if try_broad_blocks(graph, source, dist):
+            return
     dist[source] = source
     heap = [source]
     # Bound speculative forwarding across the whole search. Once the budget
@@ -1066,15 +1071,15 @@ _QUERY_SOURCE = '''
 def prepare_queries(query_tokens, lines, q, wide_uniform):
     sources = None
     if lines is None and q >= 8192:
-        sample = query_tokens[:64:2]
-        first = sample[0]
-        sampled_sources = len(set(sample))
+        sample = set(query_tokens[:64:2])
+        sampled_sources = len(sample)
         if sampled_sources <= 4 and (not wide_uniform or sampled_sources == 1):
             fields = query_tokens[::2]
-            if sampled_sources == 1 and first == fields[-1] and fields.count(first) == q:
+            first = query_tokens[0]
+            if sampled_sources == 1 and fields.count(first) == q:
                 sources = [int(first)] * q
             elif not wide_uniform:
-                numeric_sources = {field: int(field) for field in set(sample)}
+                numeric_sources = {field: int(field) for field in sample}
                 try:
                     sources = list(map(numeric_sources.__getitem__, fields))
                 except KeyError:
@@ -1090,15 +1095,6 @@ def prepare_queries(query_tokens, lines, q, wide_uniform):
     return sources, destinations
 
 
-def answer_queries(graph, sources, destinations, distinct_sources, weight, route):
-    if len(distinct_sources) <= 8:
-        exec(_FEW_SOURCE, globals())
-        return answer_few_sources(graph, sources, destinations, distinct_sources, weight, route)
-    shift = NODE_BITS if weight is None else 0
-    exec(_MANY_SOURCES, globals())
-    return answer_many_sources(graph, sources, destinations, weight, shift)
-
-
 def solve_graph(graph, q, sources, destinations, weight, route):
     distinct_sources = set(sources)
     if weight is None and q >= 1024 and len(distinct_sources) * 4 >= len(graph):
@@ -1106,7 +1102,13 @@ def solve_graph(graph, q, sources, destinations, weight, route):
         exits = closed_exits(graph)
         if exits is not None:
             return answer_closed_exits(exits, sources, destinations)
-    return answer_queries(graph, sources, destinations, distinct_sources, weight, route)
+    if len(distinct_sources) <= 8:
+        exec(_FEW_SOURCE, globals())
+        return answer_few_sources(graph, sources, destinations, distinct_sources, weight, route)
+    shift = NODE_BITS if weight is None else 0
+    exec(_MANY_SOURCES, globals())
+    return answer_many_sources(graph, sources, destinations, weight, shift)
+
 '''
 
 
@@ -1424,6 +1426,44 @@ def answer_many_heap(graph, groups, answers):
     return answers
 '''
 
+_ROAD_BROAD_SOURCE = '''
+def try_broad_blocks(graph, source, dist):
+    bits = NODE_BITS
+    mask = NODE_MASK
+    width = bits + 7
+    # A sample selects the queue only. Check the label range at each insertion,
+    # and restart in the heap if the bounded search cannot finish.
+    if any(len(row) > 16 or max(row, default=0) >= 1 << (bits + 15)
+           for row in graph[::max(1, len(graph) // 16)]):
+        return False
+    budget = 3 * len(graph)
+    buckets = [[] for _ in range(1024)]
+    dist[source] = source
+    buckets[0].append(source)
+    try:
+        for bucket in buckets:
+            for key in bucket:
+                node = key & mask
+                if key is not dist[node]:
+                    continue
+                row = graph[node]
+                budget -= 1 + len(row)
+                if budget < 0:
+                    dist[:] = [WINDOW] * len(graph)
+                    return False
+                base = key - node
+                for edge in row:
+                    target = edge & mask
+                    candidate = base + edge
+                    if candidate < dist[target]:
+                        buckets[candidate >> width].append(candidate)
+                        dist[target] = candidate
+    except IndexError:
+        dist[:] = [WINDOW] * len(graph)
+        return False
+    return True
+'''
+
 def main():
     global NODE_BITS, NODE_MASK, WINDOW, heapify, heappop, heappush
     if len(sys.argv) > 1:
@@ -1456,7 +1496,7 @@ def main():
             write_output(output_path, "\n".join(map(str, answers)).encode())
             posix._exit(0)
 
-    lines = None
+    lines = query_tokens = None
     # A query line is at most 12 bytes, including its LF.
     if q >= 8192 and raw.endswith(b"\n") and (
             (distinct := len(set(raw[-780:].rsplit(b"\n", 65)[1:-1]))) <= 32
@@ -1466,8 +1506,6 @@ def main():
         exec(_QUERY_REPLAY_SOURCE, globals())
         lines, unique, raw, query_tokens = tokenize_repeated(raw, q)
 
-    if lines is None:
-        query_tokens = None
 
     # Batch setup pays off on larger edge lists. A wide-weight workload
     # with many different query sources can favor the bulk split.
