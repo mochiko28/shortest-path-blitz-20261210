@@ -935,7 +935,9 @@ def dense_heap_labels(graph, groups, distance_blocks):
             wanted = [0] * len(graph)
             return answer_shared(graph, groups, root, labels, wanted)
 
-    broad = len(graph) >= 4096 and len(groups) >= 3 and max(map(len, map(graph.__getitem__, groups))) < 64
+    # With several dense query blocks, a wide source can favor the broad
+    # heap independently of the other sources' degrees.
+    broad = len(graph) >= 4096 and len(groups) >= 3
     for source, targets in groups.items():
         dist = labels[source] = [WINDOW] * len(graph)
         outgoing = graph[source]
@@ -945,7 +947,9 @@ def dense_heap_labels(graph, groups, distance_blocks):
             search_leaf_heap(graph, source, targets, dist)
         elif (len(graph) >= 4096 and len(outgoing) < 64
               and (3 * len(targets) >= len(graph)
-                   or broad and 5 * len(targets) >= len(graph))):
+                   or broad and 5 * len(targets) >= len(graph))
+              or broad and len(outgoing) * 10 >= len(graph)
+              and len(targets) * 2 >= len(outgoing)):
             if "search_broad" not in globals():
                 exec(_BROAD_SOURCE, globals())
             search_broad(graph, source, dist)
@@ -1222,6 +1226,38 @@ def build_streamed_graph(n, m, raw, query_tokens):
 
 
 _SMALL_COMPONENT_SOURCE = '''
+def dense_agenda(graph, groups, answers, labels):
+    # A queued packed key is both a tentative label and a later reset ticket.
+    # Every strict improvement is queued, so draining the worklist propagates
+    # each vertex's final label. A stale key has a replacement in the queue.
+    mask, bits = NODE_MASK, NODE_BITS
+    budget = 262144
+    for source, targets in groups.items():
+        labels[source] = source
+        queue = [source]
+        for key in queue:
+            node = key & mask
+            if key is not labels[node]:
+                continue
+            row = graph[node]
+            budget -= len(row) + 1
+            if budget < 0:
+                return False
+            base = key - node
+            for edge in row:
+                target = edge & mask
+                candidate = base + edge
+                if candidate < labels[target]:
+                    labels[target] = candidate
+                    queue.append(candidate)
+        for target, index in targets:
+            value = labels[target]
+            if value is not WINDOW:
+                answers[index] = value >> bits
+        for key in queue:
+            labels[key & mask] = WINDOW
+    return True
+
 def answer_small_components(graph, sources, destinations):
     n = len(graph)
     mask = NODE_MASK
@@ -1236,6 +1272,12 @@ def answer_small_components(graph, sources, destinations):
         elif graph[source] and target in incoming:
             groups.setdefault(source, []).append((target, index))
     dist = [WINDOW] * n
+    if len(sources) >= n and len(groups) >= 64:
+        if dense_agenda(graph, groups, answers, dist):
+            return answers
+        # Completed answers are exact. Discard the interrupted source's
+        # labels and let the target heap complete the whole batch.
+        dist = [WINDOW] * n
     for source, targets in groups.items():
         pending = {target for target, _ in targets}
         dist[source] = source

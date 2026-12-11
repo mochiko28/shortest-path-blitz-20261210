@@ -145,6 +145,7 @@ def build(source):
                   r'\1\2\3\n', many)
     payloads['cw'] = fit_payload(many.lstrip('\n'), 755)
     payloads['co'] = fit_payload(payloads['co'], 667)
+    payloads['cp'] = fit_payload(payloads['cp'], 2024)
     offsets = {}
     start = 0
     for name, text in payloads.items():

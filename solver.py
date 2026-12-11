@@ -842,83 +842,460 @@ def dc(d, k, x, t):
       s[a] = c[a] - E
   return h
 
-def dn(d, k, x):
-  K = set(k)
-  K.remove(x)
-  P = {x}
-  c = [x]
-  b = 32
-  for g in c:
-    for e in d[g]:
-      if not b:
-        return False
-      b -= 1
-      a = e & A
-      if a not in P:
-        P.add(a)
-        K.discard(a)
-        if not K:
-          return True
-        c.append(a)
-  return False
-def cR(d, k, j):
-  f = max(64, len(d) // 4)
-  if len(d) >= 4096 and 2 <= len(k) <= 8 and min(map(len, k.values()), default=128) >= 128:
-    n = len(d)
-    for x in k:
-      R = (x - 1) % n
-      if (R in k and len(d[x]) <= 32
-          and max([(x - b) % n for b in k]) < len(k)
-          and R in [e & A for e in d[x]]):
-        _load(13368,14350)
-        h = dc(d, k, x, -1)
-        if h is not None:
-          return h
-  if len(d) >= 256 and not d[-1]:
-    for g in k:
-      if min([e & A for e in d[g][:8]], default=g + 1) <= g:
-        break
-    else:
-      if (len(k) > 1
-          and max(map(len, map(d.__getitem__, k))) >= f
-          and min(map(len, k.values()), default=128) >= 128):
-        _load( 7087, 7766)
-        h = cZ(d, k)
-      else:
-        _load( 6504, 7087)
-        h = cY(d, k)
-      if h is not None:
-        return h
-  a = False
-  h = {}
-  if 2 <= len(k) <= 8 and min(map(len, k.values()), default=128) >= 128:
-    x = min(k)
-    if dn(d, k, x):
-      _load( 5618, 6504)
-      _load( 3455, 4271)
-      S = [0] * len(d)
-      return cL(d, k, x, h, S)
-  i = len(d) >= 4096 and len(k) >= 3 and max(map(len, map(d.__getitem__, k))) < 64
-  for b, w in k.items():
-    c = h[b] = [y] * len(d)
-    I = d[b]
-    if (w and len(k) == 1 and len(I) >= f
-        and [not d[e & A] for e in I].count(True) * 2 >= len(I)):
-      _load( 4271, 5209)
-      dg(d, b, w, c)
-    elif (len(d) >= 4096 and len(I) < 64
-        and (3 * len(w) >= len(d)
-           or i and 5 * len(w) >= len(d))):
-      if "cg" not in globals():
-        _load(12921,13368)
-      cg(d, b, c)
-    else:
-      if not a:
-        _load( 3455, 4271)
-        a = True
-        S = [0] * len(d)
-      aN(d, b, w, c, 0, S, not j)
-  return h
+def dn(d,k,x):
+ K=set(k)
+ K.remove(x)
+ P={x}
+ c=[x]
+ b=32
+ for g in c:
+  for e in d[g]:
+   if not b:
+    return False
+   b-=1
+   a=e&A
+   if a not in P:
+    P.add(a)
+    K.discard(a)
+    if not K:
+     return True
+    c.append(a)
+ return False
+def cR(d,k,j):
+ i=max(64,len(d)//4)
+ if len(d)>=4096 and 2<=len(k)<=8 and min(map(len,k.values()),default=128)>=128:
+  n=len(d)
+  for x in k:
+   R=(x-1)%n
+   if(R in k and len(d[x])<=32
+     and max([(x-b)%n for b in k])<len(k)
+     and R in[e&A for e in d[x]]):
+    _load(13368,14350)
+    h=dc(d,k,x,-1)
+    if h is not None:
+     return h
+ if len(d)>=256 and not d[-1]:
+  for g in k:
+   if min([e&A for e in d[g][:8]],default=g+1)<=g:
+    break
+  else:
+   if(len(k)>1
+     and max(map(len,map(d.__getitem__,k)))>=i
+     and min(map(len,k.values()),default=128)>=128):
+    _load( 7087, 7766)
+    h=cZ(d,k)
+   else:
+    _load( 6504, 7087)
+    h=cY(d,k)
+   if h is not None:
+    return h
+ f=False
+ h={}
+ if 2<=len(k)<=8 and min(map(len,k.values()),default=128)>=128:
+  x=min(k)
+  if dn(d,k,x):
+   _load( 5618, 6504)
+   _load( 3455, 4271)
+   S=[0]*len(d)
+   return cL(d,k,x,h,S)
+ a=len(d)>=4096 and len(k)>=3
+ for b,w in k.items():
+  c=h[b]=[y]*len(d)
+  I=d[b]
+  if(w and len(k)==1 and len(I)>=i
+    and[not d[e&A]for e in I].count(True)*2>=len(I)):
+   _load( 4271, 5209)
+   dg(d,b,w,c)
+  elif(len(d)>=4096 and len(I)<64
+    and(3*len(w)>=len(d)
+     or a and 5*len(w)>=len(d))
+    or a and len(I)*10>=len(d)
+    and len(w)*2>=len(I)):
+   if"cg"not in globals():
+    _load(12921,13368)
+   cg(d,b,c)
+  else:
+   if not f:
+    _load( 3455, 4271)
+    f=True
+    S=[0]*len(d)
+   aN(d,b,w,c,0,S,not j)
+ return h
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 def cJ(d,u,O,l,h):
  e=l is None
  n,q=len(d),len(u)
