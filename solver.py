@@ -311,55 +311,255 @@ def aN(d, b, C, c, E, S, k=True):
             c[a] = p
         heappush(f, p)
 
-def dg(d, b, C, c):
-  i = {a for a in C if not d[a]}
-  C.difference_update(i)
-  c[b] = b
-  f = []
-  r = A
-  I = d[b]
-  if len(I) >= len(d) // 2:
-    V = y
-    for o in I:
-      a = o & r
-      if o < c[a]:
-        c[a] = o
-    for a, G in enumerate(d):
-      if not G or a == b or c[a] == V:
-        continue
-      for e in G:
-        if (e & r) != b:
-          f.append(c[a])
-          break
-  else:
-    _load(    0,  450)
-    for o in ch(I, b):
-      a = o & r
-      c[a] = o
-      if d[a]:
-        f.append(o)
-  heapify(f)
-  h = None
-  while f:
-    if not C and h is None:
-      h = max((c[a] >> X for a in i), default=0)
-    o = heappop(f)
-    if h is not None and o >> X >= h:
-      break
-    g = o & A
-    if o != c[g]:
-      continue
-    C.discard(g)
-    if not C and not i:
-      break
-    v = o ^ g
-    for e in d[g]:
-      a = e & A
-      p = v + e
-      if p < c[a]:
-        c[a] = p
-        if d[a]:
-          heappush(f, p)
+def dg(d,b,C,c):
+ i={a for a in C if not d[a]}
+ C.difference_update(i)
+ c[b]=b
+ f=[]
+ r=A
+ I=d[b]
+ if len(I)>=len(d)//2:
+  V=y
+  for o in I:
+   a=o&r
+   if o<c[a]:
+    c[a]=o
+  for a,G in enumerate(d):
+   if not G or a==b or c[a]==V:
+    continue
+   for e in G:
+    if(e&r)!=b:
+     f.append(c[a])
+     break
+ else:
+  _load(    0,  450)
+  for o in ch(I,b):
+   a=o&r
+   c[a]=o
+   if d[a]:
+    f.append(o)
+ heapify(f)
+ h=None
+ while f:
+  if not C and h is None:
+   h=max((c[a]>>X for a in i),default=0)
+  o=heappop(f)
+  if h is not None and o>>X>=h:
+   break
+  g=o&A
+  if o!=c[g]:
+   continue
+  C.discard(g)
+  if not C and not i:
+   break
+  v=o^g
+  for e in d[g]:
+   a=e&A
+   p=v+e
+   if p<c[a]:
+    c[a]=p
+    if d[a]:
+     heappush(f,p)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 def bt(d):
   c = [y] * len(d)
@@ -898,7 +1098,8 @@ def cR(d,k,j):
    _load( 3455, 4271)
    S=[0]*len(d)
    return cL(d,k,x,h,S)
- a=len(d)>=4096 and len(k)>=3
+ a=(len(d)>=4096 and len(k)>=3
+   and 8*min(map(len,k.values()))>=len(d))
  for b,w in k.items():
   c=h[b]=[y]*len(d)
   I=d[b]
@@ -921,50 +1122,6 @@ def cR(d,k,j):
     S=[0]*len(d)
    aN(d,b,w,c,0,S,not j)
  return h
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 

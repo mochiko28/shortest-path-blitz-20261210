@@ -1,31 +1,35 @@
 def dense_agenda(d, k, i, h):
   r, T = A, X
-  f = 262144
-  for b, w in k.items():
+  c = 262144
+  credit = 1024 - c
+  for b, w in k:
+    count = len(w)
+    credit += (count if count < 64 else 64) * 8
+    M = -credit if credit < 0 else 0
     h[b] = b
-    c = [b]
-    for o in c:
+    f = [b]
+    for o in f:
       g = o & r
       if o is not h[g]:
         continue
       G = d[g]
-      f -= len(G) + 1
-      if f < 0:
-        return False
+      c -= len(G) + 1
+      if c < M:
+        return b, w
       base = o - g
       for e in G:
         a = e & r
         p = base + e
         if p < h[a]:
           h[a] = p
-          c.append(p)
+          f.append(p)
     for a, j in w:
       L = h[a]
       if L is not y:
         i[j] = L >> T
-    for o in c:
+    for o in f:
       h[o & r] = y
-  return True
+  return None
 def dv(d, u, O):
   n = len(d)
   r = A
@@ -40,11 +44,15 @@ def dv(d, u, O):
     elif d[b] and a in incoming:
       k.setdefault(b, []).append((a, i))
   c = [y] * n
+  pending_groups = k.items()
   if len(u) >= n and len(k) >= 64:
-    if dense_agenda(d, k, h, c):
+    pending_groups = iter(pending_groups)
+    interrupted = dense_agenda(d, pending_groups, h, c)
+    if interrupted is None:
       return h
     c = [y] * n
-  for b, w in k.items():
+    pending_groups = chain_rows((interrupted,), pending_groups)
+  for b, w in pending_groups:
     C = {a for a, _ in w}
     c[b] = b
     f = [b]

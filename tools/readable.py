@@ -937,7 +937,8 @@ def dense_heap_labels(graph, groups, distance_blocks):
 
     # With several dense query blocks, a wide source can favor the broad
     # heap independently of the other sources' degrees.
-    broad = len(graph) >= 4096 and len(groups) >= 3
+    broad = (len(graph) >= 4096 and len(groups) >= 3
+             and 8 * min(map(len, groups.values())) >= len(graph))
     for source, targets in groups.items():
         dist = labels[source] = [WINDOW] * len(graph)
         outgoing = graph[source]
@@ -1232,7 +1233,12 @@ def dense_agenda(graph, groups, answers, labels):
     # each vertex's final label. A stale key has a replacement in the queue.
     mask, bits = NODE_MASK, NODE_BITS
     budget = 262144
-    for source, targets in groups.items():
+    # Grant credit for live queries, with a per-source cap on repetitions.
+    credit = 1024 - budget
+    for source, targets in groups:
+        count = len(targets)
+        credit += (count if count < 64 else 64) * 8
+        stop = -credit if credit < 0 else 0
         labels[source] = source
         queue = [source]
         for key in queue:
@@ -1241,8 +1247,8 @@ def dense_agenda(graph, groups, answers, labels):
                 continue
             row = graph[node]
             budget -= len(row) + 1
-            if budget < 0:
-                return False
+            if budget < stop:
+                return source, targets
             base = key - node
             for edge in row:
                 target = edge & mask
@@ -1256,7 +1262,7 @@ def dense_agenda(graph, groups, answers, labels):
                 answers[index] = value >> bits
         for key in queue:
             labels[key & mask] = WINDOW
-    return True
+    return None
 
 def answer_small_components(graph, sources, destinations):
     n = len(graph)
@@ -1272,13 +1278,16 @@ def answer_small_components(graph, sources, destinations):
         elif graph[source] and target in incoming:
             groups.setdefault(source, []).append((target, index))
     dist = [WINDOW] * n
+    pending_groups = groups.items()
     if len(sources) >= n and len(groups) >= 64:
-        if dense_agenda(graph, groups, answers, dist):
+        pending_groups = iter(pending_groups)
+        interrupted = dense_agenda(graph, pending_groups, answers, dist)
+        if interrupted is None:
             return answers
-        # Completed answers are exact. Discard the interrupted source's
-        # labels and let the target heap complete the whole batch.
+        # Keep completed answers and restart the interrupted source.
         dist = [WINDOW] * n
-    for source, targets in groups.items():
+        pending_groups = chain_rows((interrupted,), pending_groups)
+    for source, targets in pending_groups:
         pending = {target for target, _ in targets}
         dist[source] = source
         heap = [source]
