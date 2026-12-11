@@ -142,6 +142,7 @@ def build(source):
     payloads['cw'] = payloads['cw'].replace('exec(du, globals())', sink_load)
     payloads = {name: calls.sub(defer, text) for name, text in payloads.items()}
     dispatcher = compact_locals(dispatcher)
+    dispatcher += "\n" * (1967 - len(marker.sub(" " * 11, dispatcher).encode()))
     payloads = {name: compact_locals(src) for name, src in payloads.items()}
     # Keep both few-source changes within their existing deferred ranges.
     payloads["cr"] = fit_payload(payloads["cr"], 842)
@@ -160,6 +161,10 @@ def build(source):
     # Keep the reserved sizes of the broad and weighted-tail payloads.
     payloads['cl'] = fit_payload(payloads['cl'], 447)
     payloads['cu'] = fit_payload(payloads['cu'], 938)
+    bulk = payloads['cm'].lstrip('\n')
+    bulk = bulk.replace('any(map(list.append, map(d.__getitem__, U), U))',
+                        'any(map(list.append,map(d.__getitem__,U),U))')
+    payloads['cm'] = bulk + '\n' * (976 - len(marker.sub(' ' * 11, bulk).encode()))
     offsets = {}
     start = 0
     for name, text in payloads.items():

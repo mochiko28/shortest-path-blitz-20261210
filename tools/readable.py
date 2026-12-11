@@ -38,8 +38,7 @@ _BULK_GRAPH_SOURCE = '''
 def build_graph(n, edges, uniform, compact_weights):
     graph = [[] for _ in range(n)]
     if uniform:
-        for source, target in zip(edges, edges):
-            graph[source].append(target)
+        any(map(list.append, map(graph.__getitem__, edges), edges))
     elif compact_weights:
         radix = 1 << NODE_BITS
         for source, target, weight in zip(edges, edges, edges):
@@ -1002,16 +1001,20 @@ def answer_many_sources(graph, sources, destinations, weight, shift):
             return answer_small_components(graph, sources, destinations)
     answers = [-1] * q
     groups = {}
-    for index, (source, target) in enumerate(zip(sources, destinations)):
+    for index, source in enumerate(sources):
+        target = destinations[index]
         if source == target:
             answers[index] = 0
         else:
-            groups.setdefault(source, []).append((target, index))
+            # Allocate the group only for this source’s first nonself query.
+            if not (row := groups.get(source)):
+                row = groups[source] = []
+            row.append((target, index))
 
     if weighted and n >= 8192 and len(groups) >= 64:
         exec(_COMPONENT_FILTER_SOURCE, globals())
-        if (result := try_many_heap(graph, groups, sources, destinations, answers)):
-            return result
+        if (grouped_answers := try_many_heap(graph, groups, sources, destinations, answers)):
+            return grouped_answers
     if weighted and groups:
         exec(_HEAP_SOURCE, globals())
     dist = [WINDOW] * n
@@ -1020,15 +1023,14 @@ def answer_many_sources(graph, sources, destinations, weight, shift):
     for source, targets in groups.items():
         pending = {target for target, _ in targets}
         # Labels from earlier searches lie above the current distance window.
+        old_label = offset
         offset -= WINDOW
         if weighted:
             search_heap(graph, source, pending, dist, offset, wanted)
         else:
             search_uniform(graph, source, pending, dist, offset, weight)
-        old_label = offset + WINDOW
         for target, index in targets:
-            value = dist[target]
-            if value < old_label:
+            if (value := dist[target]) < old_label:
                 answers[index] = (value - offset) >> shift
     return answers
 '''
@@ -1629,7 +1631,7 @@ def main():
     wide_uniform = weight is not None and weight >= 1 << 30
     sources, destinations = prepare_queries(query_tokens, lines, q, wide_uniform)
     answers = solve_graph(graph, q, sources, destinations, weight, route)
-    if lines is None and len(answers) >= 8192:
+    if lines is None and answers:
         data = (b"%d" + b"\n%d" * (len(answers) - 1)) % tuple(answers)
     else:
         output = map(str, answers)

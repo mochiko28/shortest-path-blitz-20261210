@@ -236,5 +236,6 @@
   "_SAMPLED_QUERY_SOURCE": "sq",
   "prepare_sampled_queries": "qp",
   "_SPARSE_COMPONENT_SOURCE": "scS",
-  "sparse_components": "sc"
+  "sparse_components": "sc",
+  "grouped_answers": "jF"
 }

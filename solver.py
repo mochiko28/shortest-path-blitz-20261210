@@ -63,7 +63,7 @@ def D():
   k = l is not None and l >= 1 << 30
   u, O = dd(b, Y, q, k)
   f = dj(d, q, u, O, l, c)
-  if Y is None and len(f) >= 8192:
+  if Y is None and f:
     h = (b"%d" + b"\n%d" * (len(f) - 1)) % tuple(f)
   else:
     Z = map(str, f)
@@ -71,6 +71,19 @@ def D():
       Z = df(Z, Y, i)
     h = "\n".join(Z).encode()
   W(j, h)
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 def ch(I, b):
   c = {}
@@ -98,12 +111,10 @@ def bE(I, b, E, c, h):
       c[o & r] = o
   heapify(f)
   return f
-
 def cP(n, U, c, f):
   d = [[] for _ in range(n)]
   if c:
-    for b, a in zip(U, U):
-      d[b].append(a)
+    any(map(list.append,map(d.__getitem__,U),U))
   elif f:
     e = 1 << X
     for b, a, l in zip(U, U, U):
@@ -1261,44 +1272,41 @@ def cR(d, k, j):
       aN(d, b, w, c, 0, S, not j)
   return h
 def cJ(d,u,O,l,h):
- e=l is None
+ f=l is None
  n,q=len(d),len(u)
- if e and q>=64 and q*6>=n:
+ if f and q>=64 and q*6>=n:
   r=q//16
   p=[not d[s]or not d[t]for s,t in zip(u[::r],O[::r])]
   if sum(p)*4>=len(p)and len(set(u))>=max(64,(n+23)//24):
    exec(ro(__file__.rsplit("/",1)[0]+"/sinks.py","rb").read(),globals())
    return dv(d,u,O)
- f=[-1]*q
+ g=[-1]*q
  k={}
- for g,(b,a)in enumerate(zip(u,O)):
-  if b==a:f[g]=0
+ for e,b in enumerate(u):
+  a=O[e]
+  if b==a:g[e]=0
   else:
-   k.setdefault(b,[]).append((a,g))
- if e and n>=8192 and len(k)>=64:
+   if not(G:=k.get(b)):
+    G=k[b]=[]
+   G.append((a,e))
+ if f and n>=8192 and len(k)>=64:
   _load(17656,18323)
-  if(result:=dy(d,k,u,O,f)):
-   return result
- if e and k:_load( 3455, 4271)
+  if(j:=dy(d,k,u,O,g)):
+   return j
+ if f and k:_load( 3455, 4271)
  c=[y]*n
- S=[0]*n if e else None
+ S=[0]*n if f else None
  E=0
  for b,w in k.items():
   C={a for a,_ in w}
+  i=E
   E-=y
-  if e:aN(d,b,C,c,E,S)
+  if f:aN(d,b,C,c,E,S)
   else:bD(d,b,C,c,E,l)
-  i=E+y
-  for a,g in w:
-   L=c[a]
-   if L<i:
-    f[g]=(L-E)>>h
- return f
-
-
-
-
-
+  for a,e in w:
+   if(L:=c[a])<i:
+    g[e]=(L-E)>>h
+ return g
 
 
 
