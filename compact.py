@@ -101,7 +101,74 @@ def compact_rows(data, start, end, n, radix):
  return rows
 
 
-def compact_search(data, start, n, q, selection):
+def search(rows, source, dist, mask):
+ pop, push = heappop, heappush
+ row = rows[source]
+ if type(row) is int:
+  rows[source] = (row,)
+ dist[source] = source
+ queue = [source]
+ steps = iter(rows)  # One chain step per vertex in this search.
+ while queue:
+  key = pop(queue)
+  node = key & mask
+  if key is not dist[node]:
+   continue
+  outgoing = iter(rows[node])
+  for edge in outgoing:
+   label = key + edge
+   target = label & mask
+   if label >= dist[target]:
+    continue
+   dist[target] = label
+   row = rows[target]
+   if type(row) is int:
+    # One shared allowance for all speculative chain steps in this search.
+    for _ in steps:
+     label += row
+     target = label & mask
+     if label >= dist[target]:
+      row = ()
+      break
+     dist[target] = label
+     row = rows[target]
+     if type(row) is not int:
+      break
+    else:
+     # The current label and the remaining edges of the popped row must
+     # enter the heap before continuing with ordinary Dijkstra.
+     push(queue, label)
+     for edge in outgoing:
+      label = key + edge
+      target = label & mask
+      if label < dist[target]:
+       dist[target] = label
+       push(queue, label)
+     return finish_search(rows, dist, mask, queue)
+   if row:
+    push(queue, label)
+
+
+def finish_search(rows, dist, mask, queue):
+ pop, push = heappop, heappush
+ while queue:
+  key = pop(queue)
+  node = key & mask
+  if key is not dist[node]:
+   continue
+  row = rows[node]
+  if type(row) is int:
+   row = (row,)
+  for edge in row:
+   label = key + edge
+   target = label & mask
+   if label < dist[target]:
+    dist[target] = label
+    if rows[target]:
+     push(queue, label)
+
+
+def compact_search(data, start, n, q, selection, fields):
  end, groups = selection
  shift = (n - 1).bit_length()
  radix = 1 << shift
@@ -109,10 +176,29 @@ def compact_search(data, start, n, q, selection):
  inf = 10**18 << shift
  rows = compact_rows(data, start, end, n, radix)
  del data
+ suffix = None
+ tails = fields[:-3:3]
+ if len(groups) >= 2 and len(set(tails)) <= len(tails) - 2:
+  hub = max(tails, key=tails.count)
+  if tails.count(hub) >= 3 and hub not in groups:
+   hub, suffix = shared_hub(rows, int(hub), mask, inf)
  ans = memoryview(bytearray(b"\xff") * (8*q)).cast("q")
  for source, group in groups.items():
   dist = [inf] * n
   search(rows, int(source), dist, mask)
+  if suffix is not None and dist[hub] != inf:
+   offset = dist[hub] - hub
+   for item in group:
+    target = item & mask
+    label = dist[target]
+    via_hub = suffix[target] + offset
+    if via_hub < label:
+     label = via_hub
+    if label != inf:
+     ans[item >> shift] = label >> shift
+   del dist
+   groups[source] = None
+   continue
   for item in group:
    label = dist[item & mask]
    if label != inf:
@@ -125,32 +211,12 @@ def compact_search(data, start, n, q, selection):
      for i in range(0,q,1024) for row in (ans[i:i+1024],))
 
 
-def search(rows, source, dist, mask):
- pop, push = heappop, heappush
- row = rows[source]
- if type(row) is int:
-  rows[source] = (row,)
- dist[source] = source
- queue = [source]
- while queue:
-  key = pop(queue)
-  node = key & mask
-  if key is not dist[node]:
-   continue
-  for edge in rows[node]:
-   label = key + edge
-   target = label & mask
-   if label >= dist[target]:
-    continue
-   dist[target] = label
-   row = rows[target]
-   while type(row) is int:
-    label += row
-    target = label & mask
-    if label >= dist[target]:
-     break
-    dist[target] = label
-    row = rows[target]
-   else:
-    if row:
-     push(queue, label)
+def shared_hub(rows, hub, mask, inf):
+ # In the cut graph, the shortest distance to the hub is preserved.
+ # One search from the hub supplies a suffix for every query source.
+ if type(rows[hub]) is not list or len(rows[hub]) < 128:
+  return -1, None
+ suffix = [inf] * len(rows)
+ search(rows, hub, suffix, mask)
+ rows[hub] = ()
+ return hub, suffix

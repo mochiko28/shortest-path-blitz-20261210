@@ -58,14 +58,7 @@ COMPACT = '''def C(b, start, n, q, out):
   if (selection := compact_queries(b, n, q)) is not None:
     import gc
     gc.disable()
-    tails = fields[:-3:3]
-    if len(set(tails)) <= len(tails) - 2:
-      hub = max(tails, key=tails.count)
-      if tails.count(hub) >= 3 and hub not in selection[1] and len(selection[1]) >= 2:
-        with ro(root + "/shared.py", "rb", buffering=0) as code:
-          exec(code.read(), globals())
-        W(out, shared_compact_search(b, start, n, q, selection, int(hub)))
-    W(out, compact_search(b, start, n, q, selection))
+    W(out, compact_search(b, start, n, q, selection, fields))
 '''
 FAMILIES = 'def choose_family(b, start, n, m, q, out, sample):\n  candidate = None\n  if sample.startswith(b"0 2 ") and 2*m >= 4*n and sample.count(b"\\n0 ") >= 5:\n    candidate = "fan"\n  if (sample.startswith(b"0 1 ") and b"\\n1 2 " in sample\n      and 3*m >= 4*n and m < 2*n and b"\\n2 3 " in sample):\n    fields = sample.split()[:-2]\n    weights = fields[2::3]\n    if weights and len(weights[0]) >= 11 and weights.count(weights[0]) != len(weights):\n      if len(set(b[-512:].split()[-64::2])) <= 3:\n        candidate = "chain"\n  if m >= n and sample.startswith(b\'0 1 0\\n1 2 0\\n2 3 0\\n3 4 0\\n4 5 0\\n5 6 0\\n\'):\n    candidate = "zero_cycle"\n  if candidate is not None:\n    import gc\n    gc.disable()\n    root = __file__.rsplit("/", 1)[0]\n    with ro(root + "/" + candidate + ".py", "rb", buffering=0) as source:\n      exec(source.read(), globals())\n    if (answer := family(b, start, n, m, q)) is not None:\n      W(out, answer)\n'
 

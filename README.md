@@ -6,7 +6,7 @@
 
 This exact Dijkstra-based shortest path solver uses only the Python 3.13 standard library and is tuned for low CPU time. It reads `/input/<id>.in` and writes `/output/<id>.out`.
 
-For large inputs, the solver memory-maps the file and parses edges and queries in bounded chunks. It uses compact graph and query representations where applicable to limit peak memory use. It lazily loads a shared-hub suffix search and uses dedicated kernels for fan-out graphs and long chains.
+For large inputs, the solver memory-maps the file and parses edges and queries in bounded chunks. It uses compact graph and query representations where applicable to limit peak memory use. It uses a shared-hub suffix search and uses dedicated kernels for fan-out graphs and long chains.
 
 ## Run it
 
