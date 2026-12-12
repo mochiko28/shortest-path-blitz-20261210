@@ -35,7 +35,8 @@ def cX(d, k, u, O):
       del k[b]
 def dx(d,k,h):
  if len(h)>=8192 and len(h)>=64*len(k):
-  exec(ro(__file__.rsplit("/",1)[0]+"/many_buckets.py","rb").read(),globals())
+  with ro(__file__.rsplit("/",1)[0]+"/many_buckets.py","rb",buffering=0) as source:
+   exec(source.read(),globals())
   if mH(d,k,h):
    return h
  r=A

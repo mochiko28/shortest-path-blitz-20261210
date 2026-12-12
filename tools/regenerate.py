@@ -1,6 +1,8 @@
 """Emit the plain-source front, solver, and deferred payloads."""
 import argparse
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 
 from shorten import shorten
@@ -23,7 +25,11 @@ def main():
         sys.stdout.write(source)
         return
     front, solver, sinks, many, many_buckets = build(source)
+    tools = Path(__file__).resolve().parent
+    default_source = args.source.resolve() == tools / 'readable.py'
     if args.output_dir is None:
+        if default_source:
+            front = (tools.parent / 'main.py').read_text()
         sys.stdout.write(front)
         return
     args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -32,6 +38,15 @@ def main():
     (args.output_dir / 'sinks.py').write_text(sinks)
     (args.output_dir / 'many.py').write_text(many)
     (args.output_dir / 'many_buckets.py').write_text(many_buckets)
+    if default_source:
+        subprocess.run(['patch', '--batch', '--silent', '-p1', '-i', str(tools / 'task126.diff')],
+                       cwd=args.output_dir, check=True)
+        for name in ('compact.py', 'edgeless.py'):
+            target = args.output_dir / name
+            source = tools.parent / name
+            if target.resolve() != source:
+                shutil.copyfile(source, target)
+
 
 
 if __name__ == '__main__':

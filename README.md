@@ -6,6 +6,8 @@
 
 This exact Dijkstra-based shortest path solver uses only the Python 3.13 standard library and is tuned for low CPU time. It reads `/input/<id>.in` and writes `/output/<id>.out`.
 
+For large inputs, the solver memory-maps the file and parses edges and queries in bounded chunks. It uses compact graph and query representations where applicable to limit peak memory use.
+
 ## Run it
 
 `main.py` and `solver.py` are generated with Python 3.13 from the readable source in `tools/`. Run `python3.13 -B tools/regenerate.py --output-dir .` to regenerate both files.

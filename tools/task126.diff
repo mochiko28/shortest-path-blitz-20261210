@@ -1,0 +1,374 @@
+--- a/main.py
++++ b/main.py
+@@ -3,6 +3,13 @@
+ ro=open
+ def W(p, a):
+-  with open(p, "wb") as out:
+-    out.write(a)
++  fd = posix.open(p, posix.O_WRONLY | posix.O_CREAT | posix.O_TRUNC, 0o666)
++  try:
++    written = posix.write(fd, a)
++    if written < len(a):
++      remainder = memoryview(a)[written:]
++      while remainder:
++        remainder = remainder[posix.write(fd, remainder):]
++  finally:
++    posix.close(fd)
+   posix._exit(0)
+ S='''def T(n, m, b):
+@@ -35,4 +42,22 @@
+           for s, t in pairs]
+ '''
++COMPACT = '''def C(b, start, n, q, out):
++  if len(set(b[-512:].split()[-64::2])) > 8:
++    return
++  # Keep the repeated-pair fast path when the query suffix is highly redundant.
++  if (b[-1:] == b"\\n" and len(set(b[-780:].rsplit(b"\\n", 65)[1:-1])) <= 62
++      and len(set(b[-12300:].rsplit(b"\\n", 1025)[1:-1])) <= 700):
++    return
++  weights = b[start:start+512].split()[2:-1:3]
++  if not weights or max(map(len, weights)) <= 9 or weights.count(weights[0]) == len(weights):
++    return
++  root = __file__.rsplit("/", 1)[0]
++  with ro(root + "/compact.py", "rb", buffering=0) as code:
++    exec(code.read(), globals())
++  if (selection := compact_queries(b, n, q)) is not None:
++    import gc
++    gc.disable()
++    W(out, compact_search(b, start, n, q, selection))
++'''
+ def M():
+   if len(sys.argv) > 1:
+@@ -42,7 +67,26 @@
+     i, out = "/input/" + N, "/output/" + N[:-3] + ".out"
+   with open(i, "rb") as f:
+-    n,m,q=map(int,f.readline().split())
+-    b=f.read()
++    head = f.readline()
++    fields = head.split(None, 3)
++    start = 0
++    if len(fields) == 3:
++      n, m, q = map(int, fields)
++      if m >= 16384:
++        from mmap import mmap, ACCESS_READ
++        b = mmap(f.fileno(), 0, access=ACCESS_READ)
++        start = len(head)
++      else:
++        b = f.read()
++    else:
++      fields = (head + f.read()).split(None, 3)
++      n, m, q = map(int, fields[:3])
++      b = fields[3] if len(fields) == 4 else b""
++      del fields
+   if not m:
++    if len(b) > 16384:
++      roots = sys.argv[0][:sys.argv[0].rfind("/") + 1]
++      with ro(roots + "edgeless.py", "rb", buffering=0) as code:
++        exec(code.read(), globals())
++      W(out, edgeless(b))
+     it = iter(b.split())
+     W(out, b"".join([b"0\n" if s == t else b"-1\n" for s, t in zip(it, it)]))
+@@ -51,11 +95,21 @@
+     if (R := T(n, m, b)) is not None:
+       W(out, "\n".join(map(str, R)).encode())
++  if (start and m >= 16384 and 2*n <= m and 4*m < 9*n
++      and 8192 <= q < m//2 and 3*q >= 2*n):
++    exec(COMPACT, globals())
++    C(b, start, n, q, out)
+   import gc
+   gc.disable()
+   p=sys.argv[0]
+   global _parts,_job
+-  _parts=ro(p[:p.rfind("/")+1]+"solver.py","rb").read()
+-  exec(_parts[:2035],globals())
+-  _job=n,m,q,b,out
++  fd = posix.open(p[:p.rfind("/")+1]+"solver.py", 0)
++  try:
++    _parts = posix.read(fd, 65536)
++    while len(_parts) >= 65536 and (block := posix.read(fd, 65536)):
++      _parts += block
++  finally:
++    posix.close(fd)
++  exec(_parts[:2289],globals())
++  _job=n,m,q,b,out,start
+   del b
+   D()
+--- a/solver.py
++++ b/solver.py
+@@ -1,3 +1,3 @@
+-_base = 2035
++_base =   2289
+ def _load(a,b):exec(_parts[_base+a:_base+b],globals())
+ def dd(a, Y, q, d):
+@@ -6,5 +6,5 @@
+     c = len(J)
+     if c <= 4 and (not d or c == 1):
+-      _load(19165,19462)
++      _load(19393,19690)
+       sampled = qp(a, q, d, J)
+       if sampled is not None:
+@@ -21,35 +21,41 @@
+   if len(b) <= 8:
+     if l is None:
+-      _load(18323,19165)
++      _load(18551,19393)
+     else:
+-      _load(19462,19906)
++      _load(19690,20134)
+     return cI(d, u, O, b, l, a)
+   e = X if l is None else 0
+-  _load(16901,17656)
++  _load(17053,17847)
+   return cJ(d, u, O, l, e)
+ def D():
+   global X, A, y, heapify, heappop, heappush
+-  n,m,q,F,j=globals().pop("_job")
++  n,m,q,F,j,start=globals().pop("_job")
+   X = (n - 1).bit_length()
+   A = (1 << X) - 1
+   y = 10**18 << X
+   Y = b = None
+-  if q >= 8192 and F.endswith(b"\n") and (
++  end = len(F)
++  if q >= 8192 and F[-1:] == b"\n" and (
+       (a := len(set(F[-780:].rsplit(b"\n", 65)[1:-1]))) <= 32
+       or q >= 16384 and len(set(F[-3084:].rsplit(b"\n", 257)[1:-1])) <= 64
+       or q <= 24000 and a <= 62
+       and len(set(F[-12300:].rsplit(b"\n", 1025)[1:-1])) <= 700):
+-    _load(19906,20114)
+-    Y, i, F, b = dp(F, q)
+-  if (m >= 16384 and (e := F[:512].split()[2:-1:3])
++    _load(20134,20679)
++    if (packed := dp(F, q, start, end)) is not None:
++      Y, i, end, b = packed
++    del packed
++  if (m >= 16384 and (e := F[start:start+512].split()[2:-1:3])
+       and e.count(e[0]) != len(e)
+       and (Y is not None or q < m // 2 or max(map(len, e)) <= 9
+          or len(set(F[-512:].rsplit(None, 64)[1::2])) <= 8)):
+-    _load(20114,21128)
++    _load(20679,22550)
+     from _heapq import heapify, heappop, heappush
+-    d, b, c = cQ(n, m, F, b)
++    d, b, c, parsed = cQ(n, m, F, b, start, end)
+     l = None
+     del F
+   else:
++    parsed = None
++    if start or Y is not None:
++      F = F[start:end]
+     g = 3 * m
+     if Y is None:
+@@ -61,6 +67,9 @@
+     _load(  450, 1426)
+     d, l, c = cO(n, m, z, g)
++    del z
+   k = l is not None and l >= 1 << 30
+-  u, O = dd(b, Y, q, k)
++  u, O = dd(b, Y, q, k) if parsed is None else parsed
++  del parsed
++  del b
+   f = dj(d, q, u, O, l, c)
+   if Y is None and f:
+@@ -72,5 +81,4 @@
+     h = "\n".join(Z).encode()
+   W(j, h)
+-
+ 
+ 
+@@ -776,5 +784,5 @@
+ 
+ def sc(d,a):
+- with open(__file__.rsplit("/",1)[0]+"/components.py","rb")as source_file:
++ with open(__file__.rsplit("/",1)[0]+"/components.py","rb",buffering=0)as source_file:
+   exec(source_file.read(),globals())
+  return component_labels(d,a,A)
+@@ -993,5 +1001,5 @@
+       if L is None:
+         if f is None:
+-          _load( 9365, 9656)
++          _load( 9365, 9668)
+           f = sc(d, g)
+           w = {a for a in w if f[a] == f[b]}
+@@ -1101,5 +1109,5 @@
+  if len(d)>=10000 and 0<max(d[b],default=0)<1<<(X+11):
+   if'rH'not in globals():
+-   _load(21128,22040)
++   _load(22550,23462)
+   if rH(d,b,c):
+    return
+@@ -1220,5 +1228,5 @@
+           and max([(x - b) % n for b in k]) < count
+           and R in [e & A for e in d[x]]):
+-        _load(13876,14858)
++        _load(13888,14870)
+         h = dc(d, k, x, -1)
+         if h is not None:
+@@ -1243,5 +1251,5 @@
+   if dense_batch:
+     x = min(k)
+-    _load(14858,15165)
++    _load(14870,15177)
+     if dn(d, k, x):
+       _load( 5618, 6179)
+@@ -1263,5 +1271,5 @@
+         and len(w) * 2 >= len(I)):
+       if "cg" not in globals():
+-        _load(13429,13876)
++        _load(13441,13888)
+       cg(d, b, c)
+     else:
+@@ -1271,4 +1279,8 @@
+         S = [0] * len(d)
+       aN(d, b, w, c, 0, S, not j)
++    if count > 1 and 8 * (len(w) + 1) < n:
++      targets = w | {b}
++      h[b] = dict(zip(targets, map(c.__getitem__, targets)))
++      del c
+   return h
+ def cJ(d,u,O,l,h):
+@@ -1279,5 +1291,6 @@
+   p=[not d[s]or not d[t]for s,t in zip(u[::r],O[::r])]
+   if sum(p)*4>=len(p)and len(set(u))>=max(64,(n+23)//24):
+-   exec(ro(__file__.rsplit("/",1)[0]+"/sinks.py","rb").read(),globals())
++   with ro(__file__.rsplit("/",1)[0]+"/sinks.py","rb",buffering=0) as source:
++    exec(source.read(),globals())
+    return dv(d,u,O)
+  g=[-1]*q
+@@ -1291,5 +1304,5 @@
+    G.append((a,e))
+  if f and n>=8192 and len(k)>=64:
+-  _load(17656,18323)
++  _load(17847,18551)
+   if(j:=dy(d,k,u,O,g)):
+    return j
+@@ -1312,5 +1325,6 @@
+ 
+ def dy(d,k,u,O,a):
+- many_code=ro(__file__.rsplit("/",1)[0]+"/many.py","rb").read()
++ with ro(__file__.rsplit("/",1)[0]+"/many.py","rb",buffering=0) as source:
++  many_code=source.read()
+  if len(u)<=4096:
+   exec(many_code[:786],globals())
+@@ -1740,5 +1754,5 @@
+   g=0
+  elif e==2 and min(map(len,k.values()),default=128)>=128:
+-  _load(11543,13429)
++  _load(11555,13441)
+   h=cS(d,k)
+  else:
+@@ -1746,8 +1760,8 @@
+   if(len(d)>=1024 and 2<=len(k)<=8
+     and 8<=sum(map(len,k.values()))<=64):
+-   _load( 9656,11543)
++   _load( 9668,11555)
+    h=do(d,k)
+   if h is None:
+-   _load(15165,16901)
++   _load(15177,17053)
+    h=cR(d,k,e==2)
+  if len(h)==1:
+@@ -2085,15 +2099,28 @@
+ 
+ 
+-def dp(F, q):
+-  Y = F.rsplit(bytes((10,)), q + 1)
+-  F = Y.pop(0)
++def dp(data, q, start, end):
++  length = 12 * q
++  while True:
++    left = max(start, end - length)
++    lines = data[left:end].rsplit(b"\n", q + 1)
++    if len(lines) == q + 2:
++      break
++    if left == start:
++      return
++    length *= 2
++  Y = lines
++  edge_end = left + len(Y.pop(0))
+   Y.pop()
+   a = dict.fromkeys(Y)
+-  return Y, a, F, b" ".join(a).split()
++  tokens = b" ".join(a).split()
++  if len(tokens) != 2 * len(a) or any(len(line.split(None, 2)) != 2 for line in a):
++    return
++  return Y, a, edge_end, tokens
+ def df(Z, Y, b):
+   a = dict(zip(b, Z))
+   return map(a.__getitem__, Y)
+ 
+-def cQ(n, m, F, f):
++def cQ(n, m, F, f, start, end):
++  parsed = None
+   d = [[] for _ in range(n)]
+   o = 3 * m
+@@ -2105,6 +2132,7 @@
+   u = 1 << X
+   q = bytes((10,))
+-  E = Q = 0
+-  i = len(F)
++  E = 0
++  Q = start
++  i = end
+   g = None
+   while E < o:
+@@ -2113,5 +2141,5 @@
+       j = F.rfind(q, Q, j) + 1
+       if j <= Q:
+-        j = F.find(q, Q) + 1 or i
++        j = token_end(F, Q, min(i, Q + 16384), i)
+     c = F[Q:j].split()
+     if g:
+@@ -2122,7 +2150,24 @@
+     if e >= K:
+       if f is None:
+-        f = c[K:]
+-        if j < i:
+-          f.extend(F[j:].split())
++        sources, targets = [], []
++        source_cache = {}
++        extra = c[K:]
++        end = j
++        while True:
++          take = len(extra) & ~1
++          a = extra[:take:2]
++          for key in dict.fromkeys(a):
++            if key not in source_cache:
++              source_cache[key] = int(key)
++          sources.extend(map(source_cache.__getitem__, a))
++          targets.extend(map(int, extra[1:take:2]))
++          if end == i:
++            break
++          start = end
++          end = min(i, start + 32768)
++          if end < i:
++            end = token_end(F, start, end, i)
++          extra = extra[take:] + F[start:end].split()
++        parsed = sources, targets
+       del c[K:]
+       e = K
+@@ -2144,5 +2189,13 @@
+     Q = j
+   t = 1 if k <= 1 else 2 if s and h else 0
+-  return d, f, t
++  return d, f, t, parsed
++
++def token_end(data, start, end, size):
++  stop = data.rfind(b"\n", start, end) + 1
++  if stop > start:
++    return stop
++  while end < size and data[end] not in b" \t\r\n\v\f":
++    end += 1
++  return end
+ 
+ _road_blocks_failed = False
+--- a/many.py
++++ b/many.py
+@@ -36,5 +36,6 @@
+ def dx(d,k,h):
+  if len(h)>=8192 and len(h)>=64*len(k):
+-  exec(ro(__file__.rsplit("/",1)[0]+"/many_buckets.py","rb").read(),globals())
++  with ro(__file__.rsplit("/",1)[0]+"/many_buckets.py","rb",buffering=0) as source:
++   exec(source.read(),globals())
+   if mH(d,k,h):
+    return h

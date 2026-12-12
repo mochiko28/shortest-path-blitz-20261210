@@ -2,8 +2,15 @@ import posix
 import sys
 ro=open
 def W(p, a):
-  with open(p, "wb") as out:
-    out.write(a)
+  fd = posix.open(p, posix.O_WRONLY | posix.O_CREAT | posix.O_TRUNC, 0o666)
+  try:
+    written = posix.write(fd, a)
+    if written < len(a):
+      remainder = memoryview(a)[written:]
+      while remainder:
+        remainder = remainder[posix.write(fd, remainder):]
+  finally:
+    posix.close(fd)
   posix._exit(0)
 S='''def T(n, m, b):
   U = map(int, b.split())
@@ -34,6 +41,24 @@ S='''def T(n, m, b):
   return [0 if s == t else -1 if (x := L[s][t]) == inf else x >> k
           for s, t in pairs]
 '''
+COMPACT = '''def C(b, start, n, q, out):
+  if len(set(b[-512:].split()[-64::2])) > 8:
+    return
+  # Keep the repeated-pair fast path when the query suffix is highly redundant.
+  if (b[-1:] == b"\\n" and len(set(b[-780:].rsplit(b"\\n", 65)[1:-1])) <= 62
+      and len(set(b[-12300:].rsplit(b"\\n", 1025)[1:-1])) <= 700):
+    return
+  weights = b[start:start+512].split()[2:-1:3]
+  if not weights or max(map(len, weights)) <= 9 or weights.count(weights[0]) == len(weights):
+    return
+  root = __file__.rsplit("/", 1)[0]
+  with ro(root + "/compact.py", "rb", buffering=0) as code:
+    exec(code.read(), globals())
+  if (selection := compact_queries(b, n, q)) is not None:
+    import gc
+    gc.disable()
+    W(out, compact_search(b, start, n, q, selection))
+'''
 def M():
   if len(sys.argv) > 1:
     i, out = sys.argv[1:]
@@ -41,22 +66,51 @@ def M():
     N, = posix.listdir("/input")
     i, out = "/input/" + N, "/output/" + N[:-3] + ".out"
   with open(i, "rb") as f:
-    n,m,q=map(int,f.readline().split())
-    b=f.read()
+    head = f.readline()
+    fields = head.split(None, 3)
+    start = 0
+    if len(fields) == 3:
+      n, m, q = map(int, fields)
+      if m >= 16384:
+        from mmap import mmap, ACCESS_READ
+        b = mmap(f.fileno(), 0, access=ACCESS_READ)
+        start = len(head)
+      else:
+        b = f.read()
+    else:
+      fields = (head + f.read()).split(None, 3)
+      n, m, q = map(int, fields[:3])
+      b = fields[3] if len(fields) == 4 else b""
+      del fields
   if not m:
+    if len(b) > 16384:
+      roots = sys.argv[0][:sys.argv[0].rfind("/") + 1]
+      with ro(roots + "edgeless.py", "rb", buffering=0) as code:
+        exec(code.read(), globals())
+      W(out, edgeless(b))
     it = iter(b.split())
     W(out, b"".join([b"0\n" if s == t else b"-1\n" for s, t in zip(it, it)]))
   if n <= 128 and m <= 256 and q <= 128:
     exec(S,globals())
     if (R := T(n, m, b)) is not None:
       W(out, "\n".join(map(str, R)).encode())
+  if (start and m >= 16384 and 2*n <= m and 4*m < 9*n
+      and 8192 <= q < m//2 and 3*q >= 2*n):
+    exec(COMPACT, globals())
+    C(b, start, n, q, out)
   import gc
   gc.disable()
   p=sys.argv[0]
   global _parts,_job
-  _parts=ro(p[:p.rfind("/")+1]+"solver.py","rb").read()
-  exec(_parts[:2035],globals())
-  _job=n,m,q,b,out
+  fd = posix.open(p[:p.rfind("/")+1]+"solver.py", 0)
+  try:
+    _parts = posix.read(fd, 65536)
+    while len(_parts) >= 65536 and (block := posix.read(fd, 65536)):
+      _parts += block
+  finally:
+    posix.close(fd)
+  exec(_parts[:2289],globals())
+  _job=n,m,q,b,out,start
   del b
   D()
 if __name__ == "__main__":

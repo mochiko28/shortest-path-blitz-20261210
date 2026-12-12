@@ -1,11 +1,11 @@
-_base = 2035
+_base =   2289
 def _load(a,b):exec(_parts[_base+a:_base+b],globals())
 def dd(a, Y, q, d):
   if Y is None and q >= 8192:
     J = set(a[:64:2])
     c = len(J)
     if c <= 4 and (not d or c == 1):
-      _load(19165,19462)
+      _load(19393,19690)
       sampled = qp(a, q, d, J)
       if sampled is not None:
         return sampled
@@ -20,37 +20,43 @@ def dj(d, q, u, O, l, a):
       return cH(c, u, O)
   if len(b) <= 8:
     if l is None:
-      _load(18323,19165)
+      _load(18551,19393)
     else:
-      _load(19462,19906)
+      _load(19690,20134)
     return cI(d, u, O, b, l, a)
   e = X if l is None else 0
-  _load(16901,17656)
+  _load(17053,17847)
   return cJ(d, u, O, l, e)
 def D():
   global X, A, y, heapify, heappop, heappush
-  n,m,q,F,j=globals().pop("_job")
+  n,m,q,F,j,start=globals().pop("_job")
   X = (n - 1).bit_length()
   A = (1 << X) - 1
   y = 10**18 << X
   Y = b = None
-  if q >= 8192 and F.endswith(b"\n") and (
+  end = len(F)
+  if q >= 8192 and F[-1:] == b"\n" and (
       (a := len(set(F[-780:].rsplit(b"\n", 65)[1:-1]))) <= 32
       or q >= 16384 and len(set(F[-3084:].rsplit(b"\n", 257)[1:-1])) <= 64
       or q <= 24000 and a <= 62
       and len(set(F[-12300:].rsplit(b"\n", 1025)[1:-1])) <= 700):
-    _load(19906,20114)
-    Y, i, F, b = dp(F, q)
-  if (m >= 16384 and (e := F[:512].split()[2:-1:3])
+    _load(20134,20679)
+    if (packed := dp(F, q, start, end)) is not None:
+      Y, i, end, b = packed
+    del packed
+  if (m >= 16384 and (e := F[start:start+512].split()[2:-1:3])
       and e.count(e[0]) != len(e)
       and (Y is not None or q < m // 2 or max(map(len, e)) <= 9
          or len(set(F[-512:].rsplit(None, 64)[1::2])) <= 8)):
-    _load(20114,21128)
+    _load(20679,22550)
     from _heapq import heapify, heappop, heappush
-    d, b, c = cQ(n, m, F, b)
+    d, b, c, parsed = cQ(n, m, F, b, start, end)
     l = None
     del F
   else:
+    parsed = None
+    if start or Y is not None:
+      F = F[start:end]
     g = 3 * m
     if Y is None:
       z = F.split(None, g)
@@ -60,8 +66,11 @@ def D():
     del F
     _load(  450, 1426)
     d, l, c = cO(n, m, z, g)
+    del z
   k = l is not None and l >= 1 << 30
-  u, O = dd(b, Y, q, k)
+  u, O = dd(b, Y, q, k) if parsed is None else parsed
+  del parsed
+  del b
   f = dj(d, q, u, O, l, c)
   if Y is None and f:
     h = (b"%d" + b"\n%d" * (len(f) - 1)) % tuple(f)
@@ -71,7 +80,6 @@ def D():
       Z = df(Z, Y, i)
     h = "\n".join(Z).encode()
   W(j, h)
-
 
 
 
@@ -775,7 +783,7 @@ def cG(d, k):
   return h
 
 def sc(d,a):
- with open(__file__.rsplit("/",1)[0]+"/components.py","rb")as source_file:
+ with open(__file__.rsplit("/",1)[0]+"/components.py","rb",buffering=0)as source_file:
   exec(source_file.read(),globals())
  return component_labels(d,a,A)
 
@@ -992,7 +1000,7 @@ def do(d, k):
       L = cN(d, g, b, a, n, m, o, base)
       if L is None:
         if f is None:
-          _load( 9365, 9656)
+          _load( 9365, 9668)
           f = sc(d, g)
           w = {a for a in w if f[a] == f[b]}
         if not j:
@@ -1100,7 +1108,7 @@ def cg(d,b,c):
  i=heappush
  if len(d)>=10000 and 0<max(d[b],default=0)<1<<(X+11):
   if'rH'not in globals():
-   _load(21128,22040)
+   _load(22550,23462)
   if rH(d,b,c):
    return
  c[b]=b
@@ -1219,7 +1227,7 @@ def cR(d, k, j):
       if (R in k and len(d[x]) <= 32
           and max([(x - b) % n for b in k]) < count
           and R in [e & A for e in d[x]]):
-        _load(13876,14858)
+        _load(13888,14870)
         h = dc(d, k, x, -1)
         if h is not None:
           return h
@@ -1242,7 +1250,7 @@ def cR(d, k, j):
   h = {}
   if dense_batch:
     x = min(k)
-    _load(14858,15165)
+    _load(14870,15177)
     if dn(d, k, x):
       _load( 5618, 6179)
       _load( 3455, 4271)
@@ -1262,7 +1270,7 @@ def cR(d, k, j):
         or a and len(I) * 10 >= n
         and len(w) * 2 >= len(I)):
       if "cg" not in globals():
-        _load(13429,13876)
+        _load(13441,13888)
       cg(d, b, c)
     else:
       if not f:
@@ -1270,6 +1278,10 @@ def cR(d, k, j):
         f = True
         S = [0] * len(d)
       aN(d, b, w, c, 0, S, not j)
+    if count > 1 and 8 * (len(w) + 1) < n:
+      targets = w | {b}
+      h[b] = dict(zip(targets, map(c.__getitem__, targets)))
+      del c
   return h
 def cJ(d,u,O,l,h):
  f=l is None
@@ -1278,7 +1290,8 @@ def cJ(d,u,O,l,h):
   r=q//16
   p=[not d[s]or not d[t]for s,t in zip(u[::r],O[::r])]
   if sum(p)*4>=len(p)and len(set(u))>=max(64,(n+23)//24):
-   exec(ro(__file__.rsplit("/",1)[0]+"/sinks.py","rb").read(),globals())
+   with ro(__file__.rsplit("/",1)[0]+"/sinks.py","rb",buffering=0) as source:
+    exec(source.read(),globals())
    return dv(d,u,O)
  g=[-1]*q
  k={}
@@ -1290,7 +1303,7 @@ def cJ(d,u,O,l,h):
     G=k[b]=[]
    G.append((a,e))
  if f and n>=8192 and len(k)>=64:
-  _load(17656,18323)
+  _load(17847,18551)
   if(j:=dy(d,k,u,O,g)):
    return j
  if f and k:_load( 3455, 4271)
@@ -1311,7 +1324,8 @@ def cJ(d,u,O,l,h):
 
 
 def dy(d,k,u,O,a):
- many_code=ro(__file__.rsplit("/",1)[0]+"/many.py","rb").read()
+ with ro(__file__.rsplit("/",1)[0]+"/many.py","rb",buffering=0) as source:
+  many_code=source.read()
  if len(u)<=4096:
   exec(many_code[:786],globals())
   cX(d,k,u,O)
@@ -1739,16 +1753,16 @@ def cI(d,u,O,f,l,e):
   h=cG(d,k)
   g=0
  elif e==2 and min(map(len,k.values()),default=128)>=128:
-  _load(11543,13429)
+  _load(11555,13441)
   h=cS(d,k)
  else:
   h=None
   if(len(d)>=1024 and 2<=len(k)<=8
     and 8<=sum(map(len,k.values()))<=64):
-   _load( 9656,11543)
+   _load( 9668,11555)
    h=do(d,k)
   if h is None:
-   _load(15165,16901)
+   _load(15177,17053)
    h=cR(d,k,e==2)
  if len(h)==1:
   c=next(iter(h.values()))
@@ -2084,17 +2098,30 @@ def cI(d,u,O,e,l,f):
 
 
 
-def dp(F, q):
-  Y = F.rsplit(bytes((10,)), q + 1)
-  F = Y.pop(0)
+def dp(data, q, start, end):
+  length = 12 * q
+  while True:
+    left = max(start, end - length)
+    lines = data[left:end].rsplit(b"\n", q + 1)
+    if len(lines) == q + 2:
+      break
+    if left == start:
+      return
+    length *= 2
+  Y = lines
+  edge_end = left + len(Y.pop(0))
   Y.pop()
   a = dict.fromkeys(Y)
-  return Y, a, F, b" ".join(a).split()
+  tokens = b" ".join(a).split()
+  if len(tokens) != 2 * len(a) or any(len(line.split(None, 2)) != 2 for line in a):
+    return
+  return Y, a, edge_end, tokens
 def df(Z, Y, b):
   a = dict(zip(b, Z))
   return map(a.__getitem__, Y)
 
-def cQ(n, m, F, f):
+def cQ(n, m, F, f, start, end):
+  parsed = None
   d = [[] for _ in range(n)]
   o = 3 * m
   p = 3 * (m // 16)
@@ -2104,15 +2131,16 @@ def cQ(n, m, F, f):
   h = True
   u = 1 << X
   q = bytes((10,))
-  E = Q = 0
-  i = len(F)
+  E = 0
+  Q = start
+  i = end
   g = None
   while E < o:
     j = Q + 16384
     if j < i:
       j = F.rfind(q, Q, j) + 1
       if j <= Q:
-        j = F.find(q, Q) + 1 or i
+        j = token_end(F, Q, min(i, Q + 16384), i)
     c = F[Q:j].split()
     if g:
       c[:0] = g
@@ -2121,9 +2149,26 @@ def cQ(n, m, F, f):
     e = len(c)
     if e >= K:
       if f is None:
-        f = c[K:]
-        if j < i:
-          f.extend(F[j:].split())
+        sources, targets = [], []
+        source_cache = {}
+        extra = c[K:]
+        end = j
+        while True:
+          take = len(extra) & ~1
+          a = extra[:take:2]
+          for key in dict.fromkeys(a):
+            if key not in source_cache:
+              source_cache[key] = int(key)
+          sources.extend(map(source_cache.__getitem__, a))
+          targets.extend(map(int, extra[1:take:2]))
+          if end == i:
+            break
+          start = end
+          end = min(i, start + 32768)
+          if end < i:
+            end = token_end(F, start, end, i)
+          extra = extra[take:] + F[start:end].split()
+        parsed = sources, targets
       del c[K:]
       e = K
     elif v := e % 3:
@@ -2143,7 +2188,15 @@ def cQ(n, m, F, f):
     E += e
     Q = j
   t = 1 if k <= 1 else 2 if s and h else 0
-  return d, f, t
+  return d, f, t, parsed
+
+def token_end(data, start, end, size):
+  stop = data.rfind(b"\n", start, end) + 1
+  if stop > start:
+    return stop
+  while end < size and data[end] not in b" \t\r\n\v\f":
+    end += 1
+  return end
 
 _road_blocks_failed = False
 def rH(d, b, c):
