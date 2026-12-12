@@ -1,0 +1,1521 @@
+--- a/main.py
++++ b/main.py
+@@ -3,14 +3,11 @@
+ ro=open
+ def W(p, a):
+   fd = posix.open(p, posix.O_WRONLY | posix.O_CREAT | posix.O_TRUNC, 0o666)
+-  try:
+-    written = posix.write(fd, a)
+-    if written < len(a):
+-      remainder = memoryview(a)[written:]
+-      while remainder:
+-        remainder = remainder[posix.write(fd, remainder):]
+-  finally:
+-    posix.close(fd)
++  while a:
++    n = posix.write(fd, a)
++    if n == len(a):
++      break
++    a = memoryview(a)[n:]
+   posix._exit(0)
+ S='''def T(n, m, b):
+   U = map(int, b.split())
+@@ -52,8 +49,11 @@
+   if not weights or max(map(len, weights)) <= 9 or weights.count(weights[0]) == len(weights):
+     return
+   root = __file__.rsplit("/", 1)[0]
+-  with ro(root + "/compact.py", "rb", buffering=0) as code:
+-    exec(code.read(), globals())
++  fd = posix.open(root + "/compact.py", 0)
++  payload = posix.read(fd, 65536)
++  posix.close(fd)
++  exec(payload, globals())
++  del payload
+   if (selection := compact_queries(b, n, q)) is not None:
+     import gc
+     gc.disable()
+@@ -109,7 +109,7 @@
+       _parts += block
+   finally:
+     posix.close(fd)
+-  exec(_parts[:2289],globals())
++  exec(_parts[:2131],globals())
+   _job=n,m,q,b,out,start
+   del b
+   D()
+--- a/solver.py
++++ b/solver.py
+@@ -1,31 +1,20 @@
+-_base =   2289
++_base =   2131
+ def _load(a,b):exec(_parts[_base+a:_base+b],globals())
+-def dd(a, Y, q, d):
+-  if Y is None and q >= 8192:
+-    J = set(a[:64:2])
+-    c = len(J)
+-    if c <= 4 and (not d or c == 1):
+-      _load(19393,19690)
+-      sampled = qp(a, q, d, J)
+-      if sampled is not None:
+-        return sampled
+-  b = list(map(int, a))
+-  return b[::2], b[1::2]
+ def dj(d, q, u, O, l, a):
+   b = set(u)
+   if l is None and q >= 1024 and len(b) * 4 >= len(d):
+-    _load( 1426, 1984)
++    _load( 2450, 3008)
+     c = bu(d)
+     if c is not None:
+       return cH(c, u, O)
+   if len(b) <= 8:
+     if l is None:
+-      _load(18551,19393)
++      _load(19027,19683)
+     else:
+-      _load(19690,20134)
++      _load(19980,20314)
+     return cI(d, u, O, b, l, a)
+   e = X if l is None else 0
+-  _load(17053,17847)
++  _load(17937,18729)
+   return cJ(d, u, O, l, e)
+ def D():
+   global X, A, y, heapify, heappop, heappush
+@@ -40,39 +29,41 @@
+       or q >= 16384 and len(set(F[-3084:].rsplit(b"\n", 257)[1:-1])) <= 64
+       or q <= 24000 and a <= 62
+       and len(set(F[-12300:].rsplit(b"\n", 1025)[1:-1])) <= 700):
+-    _load(20134,20679)
++    _load(20314,21868)
+     if (packed := dp(F, q, start, end)) is not None:
+       Y, i, end, b = packed
+     del packed
+-  if (m >= 16384 and (e := F[start:start+512].split()[2:-1:3])
++  e = F[start:start+512].split()[2:-1:3] if m >= 8192 else ()
++  if (e
+       and e.count(e[0]) != len(e)
+       and (Y is not None or q < m // 2 or max(map(len, e)) <= 9
+-         or len(set(F[-512:].rsplit(None, 64)[1::2])) <= 8)):
+-    _load(20679,22550)
++         or len(set(F[-512:].rsplit(None, 64)[1::2])) <= 8
++         or len(set(samples := F[start:start+1024].split()[::3])) * 4 < 3 * len(samples))):
++    _load(21868,23739)
+     from _heapq import heapify, heappop, heappush
+     d, b, c, parsed = cQ(n, m, F, b, start, end)
+     l = None
+     del F
+   else:
++    _load(  450, 2450)
++    d, l, c, b = bulk(n, m, F, start, end, Y, b, e)
++    del F
+     parsed = None
+-    if start or Y is not None:
+-      F = F[start:end]
+-    g = 3 * m
+-    if Y is None:
+-      z = F.split(None, g)
+-      b = z.pop().split()
+-    else:
+-      z = F.split()
+-    del F
+-    _load(  450, 1426)
+-    d, l, c = cO(n, m, z, g)
+-    del z
+   k = l is not None and l >= 1 << 30
+-  u, O = dd(b, Y, q, k) if parsed is None else parsed
++  if parsed is not None:
++    u, O = parsed
++  elif Y is None:
++    u, O = dd(b, q, k)
++  else:
++    numbers = list(map(int, b))
++    u, O = numbers[::2], numbers[1::2]
++    del numbers
+   del parsed
+   del b
+   f = dj(d, q, u, O, l, c)
+-  if Y is None and f:
++  if l == 0 and Y is None and len(f) >= 4096:
++    h = zero_output(f)
++  elif Y is None and f:
+     h = (b"%d" + b"\n%d" * (len(f) - 1)) % tuple(f)
+   else:
+     Z = map(str, f)
+@@ -80,18 +71,6 @@
+       Z = df(Z, Y, i)
+     h = "\n".join(Z).encode()
+   W(j, h)
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+ 
+ def ch(I, b):
+   c = {}
+@@ -119,6 +98,17 @@
+       c[o & r] = o
+   heapify(f)
+   return f
++def dd(a, q, d):
++  if q >= 8192:
++    J = set(a[:64:2])
++    c = len(J)
++    if c <= 4 and (not d or c == 1):
++      _load(19683,19980)
++      sampled = qp(a, q, d, J)
++      if sampled is not None:
++        return sampled
++  b = list(map(int, a))
++  return b[::2], b[1::2]
+ def cP(n, U, c, f):
+   d = [[] for _ in range(n)]
+   if c:
+@@ -141,7 +131,7 @@
+       l = int(b)
+     del f
+   if l is not None:
+-    _load( 1984, 3455)
++    _load( 3008, 4677)
+   else:
+     from _heapq import heapify, heappop, heappush
+   e = False
+@@ -157,6 +147,28 @@
+     del z[2:a:3]
+   d = cP(n, map(int, z), l is not None, g)
+   return d, l, c
++
++def bulk(n, m, F, start, end, Y, b, weights):
++  if m >= 16384 and weights and len(weights[0]) >= 10 and weights.count(weights[0]) == len(weights):
++    if Y is None or F[max(start,end-64):end].rsplit(None,1)[-1:] == weights[:1]:
++      with ro(__file__.rsplit("/", 1)[0]+"/uniform.py", "rb", buffering=0) as source:
++        exec(source.read(), globals())
++      trial = uniform_rows(n, m, F, start, end, weights[0], b)
++      if trial is not None:
++        rows, queries = trial
++        _load( 3008, 4677)
++        return rows, int(weights[0]), 0, queries
++  if start or Y is not None:
++    F = F[start:end]
++  g = 3 * m
++  if Y is None:
++    z = F.split(None, g)
++    b = z.pop().split()
++  else:
++    z = F.split()
++  del F
++  d, l, c = cO(n, m, z, g)
++  return d, l, c, b
+ 
+ def bu(d):
+   V = y
+@@ -263,6 +275,12 @@
+       bD(d, b, w, c, 0, l)
+   return h
+ 
++def zero_output(answers):
++  if -1 not in answers:
++    return b"0\n" * (len(answers)-1) + b"0"
++  flags = bytes(map(bool, answers))
++  return flags.replace(b"\0", b"0\n").replace(b"\1", b"-1\n")[:-1]
++
+ bE = None
+ def aN(d, b, C, c, E, S, k=True):
+   r = A
+@@ -359,206 +377,6 @@
+     if d[a]:
+      heappush(f,p)
+ 
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+ def bt(d):
+   c = [y] * len(d)
+   f = c.copy()
+@@ -589,10 +407,10 @@
+   T = {b: 1 << i for i, b in enumerate(k) if b != x}
+   g = None
+   if x == 0 and len(d[0]) < 16 and any(e & A == 1 for e in d[0]):
+-    _load( 5209, 5618)
++    _load( 6231, 6640)
+     g = bt(d)
+   if g is None:
+-    _load( 6179, 6528)
++    _load( 7201, 7550)
+     f, l = dh(d, x, T)
+   else:
+     f = g
+@@ -786,139 +604,6 @@
+  with open(__file__.rsplit("/",1)[0]+"/components.py","rb",buffering=0)as source_file:
+   exec(source_file.read(),globals())
+  return component_labels(d,a,A)
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+ 
+ def cN(d, q, b, a, u, t, s, base):
+   m = min(1024, u[0])
+@@ -1000,11 +685,11 @@
+       L = cN(d, g, b, a, n, m, o, base)
+       if L is None:
+         if f is None:
+-          _load( 9365, 9668)
++          _load(10387,10557)
+           f = sc(d, g)
+           w = {a for a in w if f[a] == f[b]}
+         if not j:
+-          _load( 3455, 4271)
++          _load( 4677, 5493)
+           j = True
+         c = h[b] = [y] * len(d)
+         aN(d, b, w, c, 0, S)
+@@ -1038,7 +723,7 @@
+     aR = False
+     setitimer(ITIMER_VIRTUAL, 0)
+     signal(SIGVTALRM, SIG_IGN)
+-  _load( 3455, 4271)
++  _load( 4677, 5493)
+   h = {}
+   S = [0] * len(d)
+   for b, w in k.items():
+@@ -1096,7 +781,7 @@
+           break
+     if K:
+       if not j:
+-        _load( 3455, 4271)
++        _load( 4677, 5493)
+         j = True
+       c = h[b] = [y] * len(d)
+       aN(d, b, w, c, 0, [0] * len(d))
+@@ -1108,7 +793,7 @@
+  i=heappush
+  if len(d)>=10000 and 0<max(d[b],default=0)<1<<(X+11):
+   if'rH'not in globals():
+-   _load(22550,23462)
++   _load(23739,24651)
+   if rH(d,b,c):
+    return
+  c[b]=b
+@@ -1133,11 +818,6 @@
+      c[a]=p
+      G=d[a]
+     if G:i(f,p)
+-
+-
+-
+-
+-
+ 
+ def dc(d, k, x, t):
+   n = len(d)
+@@ -1185,7 +865,7 @@
+     s = h[b] = [y] * n
+     if q:
+       if not u:
+-        _load( 3455, 4271)
++        _load( 4677, 5493)
+         S = [0] * n
+         u = True
+       aN(d, b, q, s, 0, S)
+@@ -1227,7 +907,7 @@
+       if (R in k and len(d[x]) <= 32
+           and max([(x - b) % n for b in k]) < count
+           and R in [e & A for e in d[x]]):
+-        _load(13888,14870)
++        _load(14772,15754)
+         h = dc(d, k, x, -1)
+         if h is not None:
+           return h
+@@ -1239,10 +919,10 @@
+       if (count > 1
+           and max(map(len, map(d.__getitem__, k))) >= i
+           and min_targets >= 128):
+-        _load( 7111, 7790)
++        _load( 8133, 8812)
+         h = cZ(d, k)
+       else:
+-        _load( 6528, 7111)
++        _load( 7550, 8133)
+         h = cY(d, k)
+       if h is not None:
+         return h
+@@ -1250,10 +930,10 @@
+   h = {}
+   if dense_batch:
+     x = min(k)
+-    _load(14870,15177)
++    _load(15754,16061)
+     if dn(d, k, x):
+-      _load( 5618, 6179)
+-      _load( 3455, 4271)
++      _load( 6640, 7201)
++      _load( 4677, 5493)
+       S = [0] * len(d)
+       return cL(d, k, x, h, S)
+   a = n >= 4096 and count >= 3 and 8 * min_targets >= n
+@@ -1262,7 +942,7 @@
+     I = d[b]
+     if (w and count == 1 and len(I) >= i
+         and [not d[e & A] for e in I].count(True) * 2 >= len(I)):
+-      _load( 4271, 5209)
++      _load( 5493, 6231)
+       dg(d, b, w, c)
+     elif (n >= 4096 and len(I) < 64
+         and (3 * len(w) >= n
+@@ -1270,11 +950,11 @@
+         or a and len(I) * 10 >= n
+         and len(w) * 2 >= len(I)):
+       if "cg" not in globals():
+-        _load(13441,13888)
++        _load(14330,14772)
+       cg(d, b, c)
+     else:
+       if not f:
+-        _load( 3455, 4271)
++        _load( 4677, 5493)
+         f = True
+         S = [0] * len(d)
+       aN(d, b, w, c, 0, S, not j)
+@@ -1303,10 +983,10 @@
+     G=k[b]=[]
+    G.append((a,e))
+  if f and n>=8192 and len(k)>=64:
+-  _load(17847,18551)
++  _load(18729,19027)
+   if(j:=dy(d,k,u,O,g)):
+    return j
+- if f and k:_load( 3455, 4271)
++ if f and k:_load( 4677, 5493)
+  c=[y]*n
+  S=[0]*n if f else None
+  E=0
+@@ -1321,8 +1001,6 @@
+     g[e]=(L-E)>>h
+  return g
+ 
+-
+-
+ def dy(d,k,u,O,a):
+  with ro(__file__.rsplit("/",1)[0]+"/many.py","rb",buffering=0) as source:
+   many_code=source.read()
+@@ -1332,412 +1010,6 @@
+  if len(k)>=64 and max(map(len,map(d.__getitem__,k)))<64:
+   exec(many_code[786:],globals())
+   return dx(d,k,a)
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+ 
+ def cI(d,u,O,f,l,e):
+  g=X
+@@ -1749,20 +1021,20 @@
+   any(map(set.add,map(k.__getitem__,u),O))
+  any(map(set.discard,k.values(),k))
+  if e==1:
+-  _load( 7790, 9365)
++  _load( 8812,10387)
+   h=cG(d,k)
+   g=0
+  elif e==2 and min(map(len,k.values()),default=128)>=128:
+-  _load(11555,13441)
++  _load(12444,14330)
+   h=cS(d,k)
+  else:
+   h=None
+   if(len(d)>=1024 and 2<=len(k)<=8
+     and 8<=sum(map(len,k.values()))<=64):
+-   _load( 9668,11555)
++   _load(10557,12444)
+    h=do(d,k)
+   if h is None:
+-   _load(15177,17053)
++   _load(16061,17937)
+    h=cR(d,k,e==2)
+  if len(h)==1:
+   c=next(iter(h.values()))
+@@ -1770,192 +1042,6 @@
+     for a in O]
+  return[-1 if(L:=h[b][a])==y else L>>g
+    for b,a in zip(u,O)]
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+ 
+ def qp(a, q, d, J):
+   u = None
+@@ -1988,117 +1074,14 @@
+  return[-1 if(L:=h[b][a])==y else L
+    for b,a in zip(u,O)]
+ 
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+ def dp(data, q, start, end):
++  if q >= 16384:
++    middle = end - 2*q
++    sampled = data[middle-2048:middle].split(b"\n")[1:-1]
++    if len(set(sampled)) * 2 <= len(sampled):
++      packed = replay_blocks(data, q, start, end)
++      if packed is not None:
++        return packed
+   length = 12 * q
+   while True:
+     left = max(start, end - length)
+@@ -2116,6 +1099,29 @@
+   if len(tokens) != 2 * len(a) or any(len(line.split(None, 2)) != 2 for line in a):
+     return
+   return Y, a, edge_end, tokens
++def replay_blocks(data, q, start, end):
++  lines = [None] * q
++  unique = {}
++  intern = unique.setdefault
++  remaining = q
++  right = end - 1
++  while remaining:
++    left = max(start, right - 16384)
++    if left > start:
++      boundary = data.rfind(b"\n", start, left)
++      left = start if boundary < 0 else boundary
++    block = data[left:right].rsplit(b"\n", remaining)
++    count = len(block) - 1
++    if not count:
++      return
++    remaining -= count
++    lines[remaining:remaining+count] = [intern(line,line) for line in block[1:]]
++    right = left + len(block[0])
++  keys = dict.fromkeys(unique)
++  tokens = b" ".join(keys).split()
++  if len(tokens) != 2 * len(keys) or any(len(line.split(None, 2)) != 2 for line in keys):
++    return
++  return lines, keys, right, tokens
+ def df(Z, Y, b):
+   a = dict(zip(b, Z))
+   return map(a.__getitem__, Y)

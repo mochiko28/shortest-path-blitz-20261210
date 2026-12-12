@@ -41,7 +41,13 @@ def main():
     if default_source:
         subprocess.run(['patch', '--batch', '--silent', '-p1', '-i', str(tools / 'task126.diff')],
                        cwd=args.output_dir, check=True)
-        for name in ('compact.py', 'edgeless.py'):
+        subprocess.run(['patch', '--batch', '--silent', '-p1', '-i', str(tools / 'task128.diff')],
+                       cwd=args.output_dir, check=True)
+        subprocess.run(['patch', '--batch', '--silent', '-p1', '-i', str(tools / 'task129.diff')],
+                       cwd=args.output_dir, check=True)
+        subprocess.run(['patch', '--batch', '--silent', '-p1', '-i', str(tools / 'task132.diff')],
+                       cwd=args.output_dir, check=True)
+        for name in ('compact.py', 'edgeless.py', 'components.py', 'uniform.py', 'chain.py', 'fan.py', 'shared.py', 'zero_cycle.py'):
             target = args.output_dir / name
             source = tools.parent / name
             if target.resolve() != source:

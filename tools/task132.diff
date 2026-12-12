@@ -1,0 +1,149 @@
+--- a/main.py
++++ b/main.py
+@@ -45,7 +45,8 @@
+   if (b[-1:] == b"\\n" and len(set(b[-780:].rsplit(b"\\n", 65)[1:-1])) <= 62
+       and len(set(b[-12300:].rsplit(b"\\n", 1025)[1:-1])) <= 700):
+     return
+-  weights = b[start:start+512].split()[2:-1:3]
++  fields = b[start:start+512].split()
++  weights = fields[2:-1:3]
+   if not weights or max(map(len, weights)) <= 9 or weights.count(weights[0]) == len(weights):
+     return
+   root = __file__.rsplit("/", 1)[0]
+@@ -57,8 +58,20 @@
+   if (selection := compact_queries(b, n, q)) is not None:
+     import gc
+     gc.disable()
++    tails = fields[:-3:3]
++    if len(set(tails)) <= len(tails) - 2:
++      hub = max(tails, key=tails.count)
++      if tails.count(hub) >= 3 and hub not in selection[1] and len(selection[1]) >= 2:
++        with ro(root + "/shared.py", "rb", buffering=0) as code:
++          exec(code.read(), globals())
++        W(out, shared_compact_search(b, start, n, q, selection, int(hub)))
+     W(out, compact_search(b, start, n, q, selection))
+ '''
++FAMILIES = 'def choose_family(b, start, n, m, q, out, sample):\n  candidate = None\n  if sample.startswith(b"0 2 ") and 2*m >= 4*n and sample.count(b"\\n0 ") >= 5:\n    candidate = "fan"\n  if (sample.startswith(b"0 1 ") and b"\\n1 2 " in sample\n      and 3*m >= 4*n and m < 2*n and b"\\n2 3 " in sample):\n    fields = sample.split()[:-2]\n    weights = fields[2::3]\n    if weights and len(weights[0]) >= 11 and weights.count(weights[0]) != len(weights):\n      if len(set(b[-512:].split()[-64::2])) <= 3:\n        candidate = "chain"\n  if m >= n and sample.startswith(b\'0 1 0\\n1 2 0\\n2 3 0\\n3 4 0\\n4 5 0\\n5 6 0\\n\'):\n    candidate = "zero_cycle"\n  if candidate is not None:\n    import gc\n    gc.disable()\n    root = __file__.rsplit("/", 1)[0]\n    with ro(root + "/" + candidate + ".py", "rb", buffering=0) as source:\n      exec(source.read(), globals())\n    if (answer := family(b, start, n, m, q)) is not None:\n      W(out, answer)\n'
++
++EDGELESS = 'def without_edges(b, out):\n  if len(b) > 16384:\n    roots = sys.argv[0][:sys.argv[0].rfind("/") + 1]\n    with ro(roots + "edgeless.py", "rb", buffering=0) as code:\n      exec(code.read(), globals())\n    W(out, edgeless(b))\n  it = iter(b.split())\n  W(out, b"".join([b"0\\n" if s == t else b"-1\\n" for s, t in zip(it, it)]))\n'
++TINY = 'def tiny(b, n, m, out):\n  exec(S, globals())\n  if (answer := T(n, m, b)) is not None:\n    W(out, "\\n".join(map(str, answer)).encode())\n'
++
+ def M():
+   if len(sys.argv) > 1:
+     i, out = sys.argv[1:]
+@@ -83,33 +96,27 @@
+       b = fields[3] if len(fields) == 4 else b""
+       del fields
+   if not m:
+-    if len(b) > 16384:
+-      roots = sys.argv[0][:sys.argv[0].rfind("/") + 1]
+-      with ro(roots + "edgeless.py", "rb", buffering=0) as code:
+-        exec(code.read(), globals())
+-      W(out, edgeless(b))
+-    it = iter(b.split())
+-    W(out, b"".join([b"0\n" if s == t else b"-1\n" for s, t in zip(it, it)]))
++    exec(EDGELESS, globals())
++    without_edges(b, out)
+   if n <= 128 and m <= 256 and q <= 128:
+-    exec(S,globals())
+-    if (R := T(n, m, b)) is not None:
+-      W(out, "\n".join(map(str, R)).encode())
++    exec(TINY, globals())
++    tiny(b, n, m, out)
++  if m >= 12000 and q >= 4096 and 3*q >= n:
++    prefix = b[start:start+4]
++    if prefix == b"0 2 " and m >= 2*n or prefix == b"0 1 " and (3*m >= 4*n and m < 2*n
++        or b[start:start+36] == b'0 1 0\n1 2 0\n2 3 0\n3 4 0\n4 5 0\n5 6 0\n'):
++      exec(FAMILIES, globals())
++      choose_family(b, start, n, m, q, out, b[start:start+256])
+   if (start and m >= 16384 and 2*n <= m and 4*m < 9*n
+       and 8192 <= q < m//2 and 3*q >= 2*n):
+     exec(COMPACT, globals())
+     C(b, start, n, q, out)
+   import gc
+   gc.disable()
+-  p=sys.argv[0]
+   global _parts,_job
+-  fd = posix.open(p[:p.rfind("/")+1]+"solver.py", 0)
+-  try:
+-    _parts = posix.read(fd, 65536)
+-    while len(_parts) >= 65536 and (block := posix.read(fd, 65536)):
+-      _parts += block
+-  finally:
+-    posix.close(fd)
+-  exec(_parts[:2131],globals())
++  with ro(__file__.rsplit("/", 1)[0] + "/solver.py", "rb", buffering=0) as code:
++    _parts = code.read()
++  exec(_parts[:2097],globals())
+   _job=n,m,q,b,out,start
+   del b
+   D()
+--- a/solver.py
++++ b/solver.py
+@@ -1,4 +1,4 @@
+-_base =   2131
++_base =   2097
+ def _load(a,b):exec(_parts[_base+a:_base+b],globals())
+ def dj(d, q, u, O, l, a):
+   b = set(u)
+@@ -29,7 +29,7 @@
+       or q >= 16384 and len(set(F[-3084:].rsplit(b"\n", 257)[1:-1])) <= 64
+       or q <= 24000 and a <= 62
+       and len(set(F[-12300:].rsplit(b"\n", 1025)[1:-1])) <= 700):
+-    _load(20314,21868)
++    _load(20314,22157)
+     if (packed := dp(F, q, start, end)) is not None:
+       Y, i, end, b = packed
+     del packed
+@@ -39,7 +39,7 @@
+       and (Y is not None or q < m // 2 or max(map(len, e)) <= 9
+          or len(set(F[-512:].rsplit(None, 64)[1::2])) <= 8
+          or len(set(samples := F[start:start+1024].split()[::3])) * 4 < 3 * len(samples))):
+-    _load(21868,23739)
++    _load(22157,24028)
+     from _heapq import heapify, heappop, heappush
+     d, b, c, parsed = cQ(n, m, F, b, start, end)
+     l = None
+@@ -65,11 +65,10 @@
+     h = zero_output(f)
+   elif Y is None and f:
+     h = (b"%d" + b"\n%d" * (len(f) - 1)) % tuple(f)
++  elif Y is not None:
++    return df(j, f, Y, i)
+   else:
+-    Z = map(str, f)
+-    if Y is not None:
+-      Z = df(Z, Y, i)
+-    h = "\n".join(Z).encode()
++    h = b""
+   W(j, h)
+ 
+ def ch(I, b):
+@@ -793,7 +792,7 @@
+  i=heappush
+  if len(d)>=10000 and 0<max(d[b],default=0)<1<<(X+11):
+   if'rH'not in globals():
+-   _load(23739,24651)
++   _load(24028,24940)
+   if rH(d,b,c):
+    return
+  c[b]=b
+@@ -1122,9 +1121,15 @@
+   if len(tokens) != 2 * len(keys) or any(len(line.split(None, 2)) != 2 for line in keys):
+     return
+   return lines, keys, right, tokens
+-def df(Z, Y, b):
+-  a = dict(zip(b, Z))
+-  return map(a.__getitem__, Y)
++def df(path, answers, lines, unique):
++  formatted = {line: b"%d" % answer for line, answer in zip(unique, answers)}
++  lookup = formatted.__getitem__
++  with open(path, "wb") as output:
++    for start in range(0, len(lines), 1024):
++      if start:
++        output.write(b"\n")
++      output.write(b"\n".join(map(lookup, lines[start:start+1024])))
++  posix._exit(0)
+ 
+ def cQ(n, m, F, f, start, end):
+   parsed = None

@@ -1,0 +1,11 @@
+--- a/main.py
++++ b/main.py
+@@ -50,7 +50,7 @@
+     return
+   root = __file__.rsplit("/", 1)[0]
+   fd = posix.open(root + "/compact.py", 0)
+-  payload = posix.read(fd, 65536)
++  payload = posix.read(fd, 8192)
+   posix.close(fd)
+   exec(payload, globals())
+   del payload
